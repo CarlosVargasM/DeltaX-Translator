@@ -7,6 +7,6 @@ numpy
 soundfile
 scipy
 qwen-tts
-torch
+torch>=2.6
 sentencepiece
 sacremoses
