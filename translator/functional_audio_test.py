@@ -16,6 +16,9 @@ CORE = ("es", "en")
 FIXTURES = {
     "es": ("Buenos días, necesitamos agua.", ("agua",), ("water",)),
     "en": ("Good morning, we need water.", ("water",), ("agua",)),
+    "qu": ("Yaku munanchik.", ("yaku",), ()),
+    "ht": ("Nou bezwen dlo.", ("dlo",), ()),
+    "na": ("Atl.", ("atl",), ()),
 }
 
 def audio_ok(wave, rate):
@@ -30,22 +33,25 @@ def main():
     voice.select("Ryan")
     for source in LANGUAGES:
         for target in LANGUAGES:
-            if source == target or not (source in CORE or target in CORE):
+            if source == target:
                 continue
             row = {"source": source, "target": target, "asr": "not_run", "translation": "not_run", "tts": "not_run"}
             report.append(row)
             start = perf_counter()
-            if source not in CORE or target not in CORE:
-                try:
-                    translator.translate("test", source, target)
-                    row["translation"] = "unexpected_acceptance"
-                except ValueError as e:
-                    row["translation"] = "unsupported"
-                    row["detail"] = str(e)
-                row["result"] = "unavailable"
-                continue
             try:
-                phrase, source_words, target_words = FIXTURES[source]
+                phrase, source_words, _ = FIXTURES[source]
+                target_words = FIXTURES[target][1]
+                # Test text translation and target speech independently of source ASR.
+                try:
+                    translated = translator.translate(phrase, source, target)
+                    row['text_translation'] = translated
+                    assert all(w in translated.lower() for w in target_words), 'Text translation fixture mismatch'
+                    row['text_translation_status'] = 'pass'
+                    wave, sample_rate = voice.synthesize(translated, target)
+                    assert audio_ok(wave, sample_rate), 'Invalid target waveform'
+                    row['independent_tts'] = 'pass'
+                except Exception as exc:
+                    row['independent_error'] = repr(exc)
                 signal, rate = voice.synthesize(phrase, source)
                 assert audio_ok(signal, rate), "Invalid input TTS waveform"
                 g = gcd(int(rate), 16000)
