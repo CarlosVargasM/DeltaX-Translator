@@ -82,6 +82,36 @@ class NativeVoiceModels(context: Context) : AutoCloseable {
         }
     }
 
+    @Synchronized fun convert(pcm16k: FloatArray, logMel: FloatArray, melFrames: Int): FloatArray {
+        val features = features(pcm16k)
+        val salience = pitchSalience(logMel, melFrames)
+        val n = minOf(features.size * 2, salience.size, pcm16k.size / 160)
+        require(n > 0)
+        val phone = FloatArray(n * 768)
+        val pitch = LongArray(n)
+        val pitchf = FloatArray(n)
+        for (i in 0 until n) {
+            features[i / 2].copyInto(phone, i * 768)
+            val row = salience[i]
+            val peak = row.indices.maxByOrNull { row[it] } ?: 0
+            var sum = 0.0
+            var weighted = 0.0
+            for (j in maxOf(0,peak-4)..minOf(row.lastIndex,peak+4)) {
+                sum += row[j]
+                weighted += row[j] * (1997.3794084376191 + 20.0*j)
+            }
+            val hz = if (row[peak] > 0.03f && sum > 0) 10.0 * Math.pow(2.0, weighted / sum / 1200.0) else 0.0
+            pitchf[i] = hz.toFloat()
+            val mel = 1127.0 * kotlin.math.ln(1.0 + hz / 700.0)
+            val low = 1127.0 * kotlin.math.ln(1.0 + 50.0 / 700.0)
+            val high = 1127.0 * kotlin.math.ln(1.0 + 1100.0 / 700.0)
+            pitch[i] = Math.round((mel-low)*254.0/(high-low)+1.0).coerceIn(1L,255L)
+        }
+        val random = java.util.Random()
+        val noise = FloatArray(192*n) { random.nextGaussian().toFloat() }
+        return generate(phone,pitch,pitchf,noise)
+    }
+
     @Synchronized override fun close() {
         sessions.values.forEach { it.close() }
         sessions.clear()
