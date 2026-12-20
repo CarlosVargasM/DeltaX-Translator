@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - '.github/workflows/rvc-android-export.yml'
+      - 'android/**'
 permissions:
   contents: read
 jobs:
