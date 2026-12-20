@@ -92,3 +92,38 @@ jobs:
           print("ONNX inference OK:", audio.shape)
           '@ | python -
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Export HuBERT speech features
+        shell: pwsh
+        run: |
+          @'
+          import torch, onnx, onnxruntime as ort, numpy as np
+          from fairseq import checkpoint_utils
+          from fairseq.data.dictionary import Dictionary
+          from pathlib import Path
+          from rvc_python.infer import RVCInference
+          torch.serialization.add_safe_globals([Dictionary])
+          engine = RVCInference(device="cpu")
+          engine.load_model("voices/sean_connery.pth", index_path="voices/sean_connery.index")
+          candidates = list(Path(".").rglob("hubert_base.pt"))
+          if not candidates:
+              import rvc_python
+              candidates = list(Path(rvc_python.__file__).parent.rglob("hubert_base.pt"))
+          assert candidates, "HuBERT checkpoint not found"
+          models, _, _ = checkpoint_utils.load_model_ensemble_and_task([str(candidates[0])])
+          class Features(torch.nn.Module):
+              def __init__(self, model):
+                  super().__init__()
+                  self.model = model
+              def forward(self, audio):
+                  return self.model.extract_features(source=audio, padding_mask=torch.zeros_like(audio,dtype=torch.bool), output_layer=12)[0]
+          model = Features(models[0].float().eval()).eval()
+          audio = torch.randn(1,16000)*0.01
+          torch.onnx.export(model,(audio,),"hubert.onnx",opset_version=17,input_names=["audio"],output_names=["features"],dynamic_axes={"audio":{1:"samples"},"features":{1:"frames"}},dynamo=False)
+          onnx.checker.check_model("hubert.onnx")
+          session = ort.InferenceSession("hubert.onnx",providers=["CPUExecutionProvider"])
+          for n in (16000,32000):
+              features = session.run(None,{"audio":np.zeros((1,n),dtype=np.float32)})[0]
+              assert features.shape[-1]==768 and np.isfinite(features).all()
+              print("HuBERT inference OK:",n,features.shape)
+          '@ | python -
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
