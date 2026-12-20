@@ -463,6 +463,31 @@ class MainActivity : Activity() {
             })
             if (result == android.speech.tts.TextToSpeech.ERROR) showStatus("Voz local no disponible")
         }
+        val typedButton = smallButton(if (uiLanguage == 0) "Escribir y traducir" else "Type and translate")
+        audioBox.addView(typedButton, LinearLayout.LayoutParams(-1,dp(42)))
+        typedButton.setOnClickListener {
+            if (active || requested || !ready) { showStatus("Preparando modelos locales"); return@setOnClickListener }
+            val input = EditText(this).apply { hint = if (uiLanguage == 0) "Escribe un texto" else "Enter text"; minLines = 2 }
+            AlertDialog.Builder(this).setTitle(typedButton.text).setView(input)
+                .setNegativeButton(localized("Cancelar"),null)
+                .setPositiveButton(localized("Traducir")) { _,_ ->
+                    val original = input.text.toString().trim()
+                    if (original.isNotEmpty()) {
+                        val target = selectedTarget()
+                        val source = if (target == "en") "es" else "en"
+                        val current = ++sessionId
+                        val deliver = appendOriginal(original,source,target)
+                        showStatus("Traduciendo")
+                        translation.translate(original,source,{ translated ->
+                            if (current == sessionId) {
+                                deliver(translated)
+                                showStatus("Traducción lista")
+                                speakOutput(target,translated)
+                            }
+                        },{ error -> if (current == sessionId) showStatus("Error modelos",": "+error.message) })
+                    }
+                }.show()
+        }
         voiceButton.setOnClickListener { tapFeedback(voiceButton); withVoiceLanguage(localized("Voz de salida"),::selectOutputVoice) }
         previewButton.setOnClickListener {
             tapFeedback(previewButton)
@@ -498,6 +523,7 @@ class MainActivity : Activity() {
             action.contentDescription = action.text
             action.background = if (busy) ripple("#F0F3E9","#314D34",12,true) else ripple("#243A2D","#45614B",12)
             action.setTextColor(color(if (busy) "#243A2D" else "#FFFFFF"))
+            typedButton.isEnabled = !busy; typedButton.text = if (uiLanguage == 0) "Escribir y traducir" else "Type and translate"
             direction.isEnabled = !busy; voiceButton.isEnabled = !busy; previewButton.isEnabled = !busy; routeButton.isEnabled = !busy
             voiceButton.alpha = if (busy) 0.6f else 1f; previewButton.alpha = voiceButton.alpha; routeButton.alpha = voiceButton.alpha
         }
