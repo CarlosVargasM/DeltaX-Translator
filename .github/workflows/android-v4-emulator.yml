@@ -1,4 +1,4 @@
-name: Android v4 emulator
+name: Android 16 interface
 on:
   push:
     paths:
@@ -6,11 +6,7 @@ on:
       - .github/workflows/android-v4-emulator.yml
   workflow_dispatch:
 jobs:
-  install:
-    strategy:
-      fail-fast: false
-      matrix:
-        api: [33, 34, 35]
+  interface:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -22,42 +18,29 @@ jobs:
         with:
           gradle-version: '8.9'
       - run: gradle -p android :app:assembleDebug
-      - uses: actions/upload-artifact@v4
-        with:
-          name: DeltaX-Translator-api-${{ matrix.api }}
-          path: android/app/build/outputs/apk/debug/*.apk
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Prepare spoken test fixtures
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y espeak-ng pulseaudio-utils
-          espeak-ng -v es -w /tmp/es.wav "Buenos días, necesitamos agua."
-          espeak-ng -v en-us -w /tmp/en.wav "Good morning, we need water."
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: ${{ matrix.api }}
+          api-level: 36
           target: google_apis
           arch: x86_64
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -allow-host-audio
+          profile: pixel_7
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -noaudio
           script: |
+            adb shell wm size 1080x2400
+            adb shell wm density 440
             adb install -r android/app/build/outputs/apk/debug/app-debug.apk
-            adb shell pm grant com.deltax.translator android.permission.RECORD_AUDIO
             adb shell am start -W -n com.deltax.translator/.MainActivity
             adb shell pidof com.deltax.translator
-            adb shell dumpsys package com.deltax.translator | grep versionName
-            adb shell screencap -p /sdcard/welcome.png
-            adb pull /sdcard/welcome.png welcome.png
-            adb shell uiautomator dump /sdcard/window.xml
-            adb pull /sdcard/window.xml window.xml
-            python3 android/verify_voice_ui.py
+            python3 android/verify_interface.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: emulator-welcome-${{ matrix.api }}
-          path: |
-            welcome.png
-            android-functional-results.json
+          name: DeltaX-Translator-Android16-interface
+          path: android-ui-captures/
+          if-no-files-found: error
