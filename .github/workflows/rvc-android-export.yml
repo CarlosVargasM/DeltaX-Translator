@@ -153,3 +153,22 @@ jobs:
           print("RMVPE outputs:",[(x.name,x.shape,x.type) for x in session.get_outputs()])
           '@ | python -
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Export original retrieval index vectors and test RMVPE inference
+        shell: pwsh
+        run: |
+          @'
+          import pathlib, rvc_python, faiss, numpy as np, onnxruntime as ort
+          index = faiss.read_index("voices/sean_connery.index")
+          assert index.d == 768 and index.ntotal >= 8
+          vectors = index.reconstruct_n(0,index.ntotal)
+          assert vectors.shape == (index.ntotal,768) and np.isfinite(vectors).all()
+          vectors.astype("<f4").tofile("sean_connery_vectors.bin")
+          print("Retrieval vectors:",vectors.shape)
+          candidates = list(pathlib.Path(".").rglob("rmvpe.onnx")) + list(pathlib.Path(rvc_python.__file__).parent.rglob("rmvpe.onnx"))
+          session = ort.InferenceSession(str(candidates[0]),providers=["CPUExecutionProvider"])
+          for n in (32,64,128):
+              output = session.run(None,{"input":np.zeros((1,128,n),dtype=np.float32)})[0]
+              assert output.shape == (1,n,360) and np.isfinite(output).all()
+              print("RMVPE inference OK:",output.shape)
+          '@ | python -
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
