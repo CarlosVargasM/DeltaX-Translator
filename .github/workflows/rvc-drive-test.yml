@@ -9,17 +9,17 @@ permissions:
 jobs:
   voice:
     runs-on: windows-latest
-    env:
-      DRIVE_SERVICE_ACCOUNT: ${{ secrets.DELTAX_DRIVE_SERVICE_ACCOUNT }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.10'
       - name: Download private model
+        env:
+          DRIVE_SERVICE_ACCOUNT: ${{ secrets.GOOGLE_DRIVE_CREDENTIALS }}
         shell: pwsh
         run: |
-          if (-not $env:DRIVE_SERVICE_ACCOUNT) { throw "Missing DELTAX_DRIVE_SERVICE_ACCOUNT secret" }
+          if (-not $env:DRIVE_SERVICE_ACCOUNT) { throw "Missing GOOGLE_DRIVE_CREDENTIALS secret" }
           python -m pip install google-auth requests
           @'
           import os, json, zipfile
@@ -32,6 +32,7 @@ jobs:
           response.raise_for_status()
           with open("voice.zip","wb") as f:
               for chunk in response.iter_content(1048576): f.write(chunk)
+          print("Drive authentication and ZIP download: OK")
           Path("voices").mkdir(exist_ok=True)
           with zipfile.ZipFile("voice.zip") as z:
               for ext in ("pth","index"):
