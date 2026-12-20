@@ -33,8 +33,7 @@ class Recognition:
                 if len(clip):
                     _, detected = self.model.transcribe(clip, language=None, vad_filter=False, condition_on_previous_text=False)
                     language = detected.language
-            if language in ('es','en'):
-                yield text, language
+            yield text, language
 
     def listen(self, input_device=None, stop=None, silence_seconds=0.6, sensitivity=0.008):
         frames = queue.Queue()
