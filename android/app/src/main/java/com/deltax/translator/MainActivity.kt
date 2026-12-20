@@ -56,7 +56,6 @@ class MainActivity : Activity() {
         listOf("Traduciendo", "Translating", "Tikrachkan", "Tikpatkatuk", "Ap tradui"),
         listOf("Traducción lista", "Translation ready", "Tikray wakichisqa", "Pataka listuj", "Tradiksyon pare"),
         listOf("Elige el idioma y pulsa Iniciar.", "Choose the language and press Start.", "Simita akllay hinaspa Qallariy ñitiy.", "Xikpejpena tajtul wan xikpachua Pewa.", "Chwazi lang lan epi peze Kòmanse."),
-        listOf("Idioma de interfaz", "Interface language", "Qawanapaq simi", "Tajtul pal pantalla", "Lang entèfas"),
         listOf("Escucha y traduce en una dirección.", "Listen and translate in one direction.", "Uyariy hinaspa tikray.", "Xikaki wan xikpataka.", "Koute epi tradui nan yon direksyon."),
         listOf("Alterna entre los idiomas de la conversación.", "Switch between the conversation languages.", "Rimanakuypa simikunata tikray.", "Xikpataka tajtaketzalis.", "Altène ant lang konvèsasyon an."),
         listOf("Usa el dispositivo de audio conectado.", "Use the connected audio device.", "Tinkisqa uyariy llamkanata llamkachiy.", "Xiktekipanu audio.", "Sèvi ak aparèy odyo ki konekte a.")
@@ -282,12 +281,10 @@ class MainActivity : Activity() {
         val welcome = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            setPadding(dp(24),dp(18),dp(24),dp(20))
+            setPadding(dp(24),dp(96),dp(24),dp(20))
             setBackgroundColor(color("#FAF9F1"))
         }
         val welcomeBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        val languageHint = heading("Idioma de interfaz").apply { gravity = Gravity.CENTER }
-        welcome.addView(languageHint, LinearLayout.LayoutParams(-1,-2).apply { bottomMargin = dp(8) })
         welcome.addView(welcomeBar, LinearLayout.LayoutParams(-1,dp(48)))
         welcome.addView(brandLogo(114).apply { (layoutParams as LinearLayout.LayoutParams).topMargin = dp(22) })
         val headline = TextView(this).apply {
@@ -331,7 +328,6 @@ class MainActivity : Activity() {
                     headline.text = localized("HABLA.\nCOMUNICA.\nCONECTA.")
                     begin.text = localized("Comenzar  →")
                     description.text = localized("Comunícate en tu idioma. Escucha y traduce conversaciones, discursos y reuniones.")
-                    languageHint.text = localized("Idioma de interfaz")
                     directionLabel.text = localized("Traducir")
                     originalHeader.text = localized("Lo que se escucha")
                     translationHeader.text = localized("Traducción")

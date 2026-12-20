@@ -40,7 +40,7 @@ def safe_bottom():
             a,b,c,d=map(int,match.groups())
             if b==0 and d>0: frames.append(d)
     density=int(re.findall(r"\d+",adb("shell","wm","density"))[-1])
-    return max(frames) if frames else round(24*density/160), round(8*density/160)
+    return max(frames) if frames else round(24*density/160), round(80*density/160)
 report={"android_api":adb("shell","getprop","ro.build.version.sdk").strip(),"screens":[],"scope":"native interface only; no audio or translation validation"}
 try:
     assert report["android_api"]=="36", report
@@ -50,9 +50,9 @@ try:
     controls=[find(ns,x) for x in ("ES","EN","Runasimi","Náhuat","Kreyòl ayisyen")]
     assert all(bounds(n)[1]>=y+padding for n in controls), [bounds(n) for n in controls]
     assert [n.get("text","") for n in controls]==["ES","EN","🇵🇪","🇸🇻","🇭🇹"]
-    assert not any(n.get("text","") in ("QU","NA","HT") for n in ns)
+    assert not any(n.get("text","") in ("QU","NA","HT","Idioma de interfaz","Interface language") for n in ns)
     capture("01-bienvenida.png")
-    report["screens"].append({"name":"welcome","safe_area":True,"buttons":[n.get("text") for n in controls]})
+    report["screens"].append({"name":"welcome","safe_area":True,"minimum_extra_top_dp":80,"header_removed":True,"buttons":[n.get("text") for n in controls]})
     tap("Comenzar  →")
     for index,(mode,filename) in enumerate([("Discurso","02-discurso.png"),("Conversación","03-conversacion.png"),("Reunión","04-reunion.png")]):
         if index: tap(mode)
