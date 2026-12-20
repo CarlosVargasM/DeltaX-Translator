@@ -1,0 +1,64 @@
+name: Android RVC export diagnostics
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/rvc-android-export.yml'
+permissions:
+  contents: read
+jobs:
+  voice:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - name: Download private model
+        env:
+          DRIVE_SERVICE_ACCOUNT: ${{ secrets.GOOGLE_DRIVE_CREDENTIALS || secrets.DELTAX_DRIVE_SERVICE_ACCOUNT }}
+        shell: pwsh
+        run: |
+          if (-not $env:DRIVE_SERVICE_ACCOUNT) { throw "Missing Drive service account secret" }
+          python -m pip install google-auth requests
+          @'
+          import os, json, zipfile
+          from pathlib import Path
+          from google.oauth2 import service_account
+          from google.auth.transport.requests import AuthorizedSession
+          credentials = service_account.Credentials.from_service_account_info(json.loads(os.environ["DRIVE_SERVICE_ACCOUNT"]), scopes=["https://www.googleapis.com/auth/drive.readonly"])
+          session = AuthorizedSession(credentials)
+          response = session.get("https://www.googleapis.com/drive/v3/files/1gDoJi26AvQjtnLhIpysKGoxKJtg0MUk7", params={"alt":"media"}, stream=True)
+          response.raise_for_status()
+          with open("voice.zip","wb") as f:
+              for chunk in response.iter_content(1048576): f.write(chunk)
+          print("Drive authentication and ZIP download: OK")
+          Path("voices").mkdir(exist_ok=True)
+          with zipfile.ZipFile("voice.zip") as z:
+              for ext in ("pth","index"):
+                  matches = [n for n in z.namelist() if n.lower().endswith("."+ext)]
+                  if len(matches)!=1: raise ValueError("Expected exactly one "+ext)
+                  Path("voices/sean_connery."+ext).write_bytes(z.read(matches[0]))
+          '@ | python -
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Install RVC
+        run: |
+          python -m pip install pip==24.0
+          python -m pip install -r translator/requirements.txt
+      - name: Inspect installed RVC exporter and checkpoint
+        shell: pwsh
+        run: |
+          @'
+          import pathlib, importlib.util, torch
+          root = pathlib.Path(importlib.util.find_spec("rvc_python").origin).parent
+          for p in root.rglob("*.py"):
+              if "onnx" in p.name.lower() or "synthesizer" in p.name.lower():
+                  print(p.relative_to(root))
+          checkpoint = torch.load("voices/sean_connery.pth", map_location="cpu", weights_only=True)
+          print("Checkpoint version:", checkpoint.get("version"))
+          print("Pitch conditioning:", checkpoint.get("f0"))
+          print("Sample rate:", checkpoint.get("sr"))
+          print("Configuration:", checkpoint.get("config"))
+          assert "weight" in checkpoint
+          '@ | python -
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
