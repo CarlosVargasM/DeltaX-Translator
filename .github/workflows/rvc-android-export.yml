@@ -62,3 +62,33 @@ jobs:
           assert "weight" in checkpoint
           '@ | python -
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Export RVC generator and validate ONNX inference
+        shell: pwsh
+        run: |
+          python -m pip install onnx==1.17.0
+          @'
+          import torch, onnx, onnxruntime as ort, numpy as np
+          from rvc_python.lib.infer_pack.models_onnx import SynthesizerTrnMsNSFsidM
+          c = torch.load("voices/sean_connery.pth", map_location="cpu", weights_only=True)
+          config = list(c["config"])
+          config[-3] = c["weight"]["emb_g.weight"].shape[0]
+          model = SynthesizerTrnMsNSFsidM(*config, version=c["version"], is_half=False)
+          model.load_state_dict(c["weight"], strict=False)
+          model.eval()
+          phone = torch.randn(1, 100, 768)
+          lengths = torch.tensor([100], dtype=torch.long)
+          pitch = torch.full((1,100), 100, dtype=torch.long)
+          pitchf = torch.full((1,100), 120.0)
+          sid = torch.zeros(1,dtype=torch.long)
+          rnd = torch.randn(1,192,100)
+          args = (phone,lengths,pitch,pitchf,sid,rnd)
+          names = ["phone","phone_lengths","pitch","pitchf","ds","rnd"]
+          torch.onnx.export(model,args,"sean_connery.onnx",opset_version=17,input_names=names,output_names=["audio"],dynamic_axes={"phone":{1:"frames"},"pitch":{1:"frames"},"pitchf":{1:"frames"},"rnd":{2:"frames"},"audio":{2:"samples"}},dynamo=False)
+          onnx.checker.check_model("sean_connery.onnx")
+          session = ort.InferenceSession("sean_connery.onnx",providers=["CPUExecutionProvider"])
+          feed = {name:t.numpy() for name,t in zip(names,args)}
+          audio = session.run(None,{i.name:feed[i.name] for i in session.get_inputs()})[0]
+          assert audio.size and np.isfinite(audio).all()
+          print("ONNX inference OK:", audio.shape)
+          '@ | python -
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
