@@ -16,10 +16,10 @@ jobs:
           python-version: '3.10'
       - name: Download private model
         env:
-          DRIVE_SERVICE_ACCOUNT: ${{ secrets.GOOGLE_DRIVE_CREDENTIALS }}
+          DRIVE_SERVICE_ACCOUNT: ${{ secrets.GOOGLE_DRIVE_CREDENTIALS || secrets.DELTAX_DRIVE_SERVICE_ACCOUNT }}
         shell: pwsh
         run: |
-          if (-not $env:DRIVE_SERVICE_ACCOUNT) { throw "Missing GOOGLE_DRIVE_CREDENTIALS secret" }
+          if (-not $env:DRIVE_SERVICE_ACCOUNT) { throw "Missing Drive service account secret" }
           python -m pip install google-auth requests
           @'
           import os, json, zipfile
