@@ -12,6 +12,7 @@ class NativeVoiceModels(context: Context) : AutoCloseable {
     private val directory = File(context.filesDir, "rvc")
     private val environment = OrtEnvironment.getEnvironment()
     private val sessions = mutableMapOf<String, OrtSession>()
+    private val retrieval by lazy { RvcRetrieval(File(directory, "sean_connery_vectors.bin")) }
     private val required = listOf("hubert.onnx", "rmvpe.onnx", "sean_connery.onnx")
 
     fun missingModels(): List<String> = required.filter {
@@ -88,7 +89,7 @@ class NativeVoiceModels(context: Context) : AutoCloseable {
     }
 
     @Synchronized fun convert(pcm16k: FloatArray, logMel: FloatArray, melFrames: Int): FloatArray {
-        val features = features(pcm16k)
+        val features = features(pcm16k).map { retrieval.blend(it) }.toTypedArray()
         val salience = pitchSalience(logMel, melFrames)
         val n = minOf(features.size * 2, salience.size, pcm16k.size / 160)
         require(n > 0)
