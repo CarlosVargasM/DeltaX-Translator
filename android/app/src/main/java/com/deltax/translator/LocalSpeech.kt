@@ -68,7 +68,7 @@ class LocalSpeech(private val context: Context) {
     }
     fun voices(language: String): List<String> =
         tts?.voices?.filter { !it.isNetworkConnectionRequired && it.locale.language == language && it.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) != true }
-            ?.map { it.name }?.sorted()?.let { if (language == "en" && nativeVoice.missingModels().isEmpty() && java.io.File(context.filesDir,"rvc/sean_connery_vectors.bin").isFile && it.isNotEmpty()) listOf("Sean Connery") + it else it } ?: emptyList()
+            ?.map { it.name }?.sorted()?.let { if (language == "en" && nativeVoice.missingModels().isEmpty() && it.isNotEmpty()) listOf("Sean Connery") + it else it } ?: emptyList()
     fun voiceLabel(name: String, index: Int, uiTag: String): String {
         if (name == "Sean Connery") return name
         val voice = tts?.voices?.firstOrNull { it.name == name }
