@@ -219,4 +219,4 @@ jobs:
         with:
           name: DeltaX-Translator-Android-RVC
           path: android/app/build/outputs/apk/debug/*.apk
-          retention-days: 7
+          retention-days: 1
