@@ -133,7 +133,7 @@ class MainActivity : Activity() {
             body.setPadding(0,dp(7),0,0)
             body.setTextIsSelectable(true)
             scroll.isFillViewport = true
-            scroll.addView(body, ScrollView.LayoutParams(-1,-2))
+            scroll.addView(body, FrameLayout.LayoutParams(-1,-2))
             addView(scroll, LinearLayout.LayoutParams(-1,0,1f))
         }
     private fun adapter(items: List<String>) = object : ArrayAdapter<String>(this, android.R.layout.simple_spinner_dropdown_item, items) {
