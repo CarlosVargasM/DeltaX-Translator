@@ -11,6 +11,7 @@ class SelectedVoice:
         self.models = {}
         self.speaker = None
         self.qwen = {}
+        self.mms = {}
 
     def voices(self):
         return list(self.PRESETS) + ['Scottish Gentleman', 'Qwen Ryan']
@@ -26,6 +27,19 @@ class SelectedVoice:
 
     def synthesize(self, text, language):
         with self.lock:
+            if language in ("qu", "ht"):
+                import torch
+                from transformers import VitsModel, AutoTokenizer
+                code = {"qu": "quy", "ht": "hat"}[language]
+                if code not in self.mms:
+                    name = "facebook/mms-tts-" + code
+                    self.mms[code] = (AutoTokenizer.from_pretrained(name), VitsModel.from_pretrained(name).eval())
+                tokenizer, model = self.mms[code]
+                with torch.inference_mode():
+                    wave = model(**tokenizer(text, return_tensors="pt")).waveform
+                return wave.squeeze().cpu().numpy().astype(np.float32), model.config.sampling_rate
+            if language not in ("es", "en"):
+                raise ValueError("No configured voice model for " + language)
             if self.speaker in ('Scottish Gentleman', 'Qwen Ryan'):
                 import torch
                 from qwen_tts import Qwen3TTSModel
