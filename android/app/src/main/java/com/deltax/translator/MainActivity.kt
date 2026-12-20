@@ -8,6 +8,8 @@ import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowInsets
+import android.os.Build
 
 class MainActivity : Activity() {
     private lateinit var speech: LocalSpeech
@@ -17,6 +19,8 @@ class MainActivity : Activity() {
     private lateinit var direction: Spinner
     private lateinit var transcript: TextView
     private lateinit var meetingAudio: MeetingAudio
+    private lateinit var root: FrameLayout
+    private var voiceIds: List<String> = emptyList()
     private var uiLanguage = 0
     private val languageNames = listOf("Español", "English", "Runasimi", "Náhuat", "Kreyòl ayisyen")
     private val pairs = listOf(0 to 1, 1 to 0) + (0..4).flatMap { a -> (0..4).filter { b -> a != b && (a < 2 || b < 2) && !(a < 2 && b < 2) }.map { b -> a to b } }
@@ -84,18 +88,37 @@ class MainActivity : Activity() {
         override fun getView(position: Int, convertView: View?, parent: ViewGroup): View = super.getView(position, convertView, parent).apply { (this as TextView).setTextColor(color("#23372A")); setBackgroundColor(color("#FAF9F1")) }
         override fun getDropDownView(position: Int, convertView: View?, parent: ViewGroup): View = super.getDropDownView(position, convertView, parent).apply { (this as TextView).setTextColor(color("#23372A")); setBackgroundColor(color("#FAF9F1")) }
     }
+    private fun showScreen(screen: View) {
+        root.removeAllViews()
+        root.addView(screen, FrameLayout.LayoutParams(-1, -1))
+        root.requestApplyInsets()
+    }
+    private fun configureSafeArea() {
+        // Android 15 enforces edge-to-edge for target SDK 35. Reserve actual
+        // system bar and cutout insets on a single, persistent root.
+        root = FrameLayout(this).apply { setBackgroundColor(color("#FAF9F1")) }
+        if (Build.VERSION.SDK_INT >= 30) {
+            window.setDecorFitsSystemWindows(false)
+            root.setOnApplyWindowInsetsListener { view, insets ->
+                val safe = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+                view.setPadding(safe.left, safe.top, safe.right, safe.bottom)
+                WindowInsets.CONSUMED
+            }
+        }
+        setContentView(root)
+        root.requestApplyInsets()
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         actionBar?.hide()
-        if (android.os.Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(true)
         window.statusBarColor = color("#FAF9F1")
         window.navigationBarColor = color("#FAF9F1")
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         speech = LocalSpeech(this)
         meetingAudio = MeetingAudio(this)
         translation = LocalTranslation()
-        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(24,24,24,24); setBackgroundColor(color("#FAF9F1")) }
-        setContentView(panel)
+        configureSafeArea()
+        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12),dp(12),dp(12),dp(12)); setBackgroundColor(color("#FAF9F1")) }
         panel.addView(brandLogo(54))
         val labels = mutableListOf<Pair<TextView,String>>()
         val languageBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.END }
@@ -158,7 +181,7 @@ class MainActivity : Activity() {
         val description = TextView(this).apply { text = "Comunícate en tu idioma. Escucha y traduce conversaciones, discursos y reuniones."; textSize = 16f; setLineSpacing(dp(4).toFloat(),1f); gravity = android.view.Gravity.CENTER; setTextColor(color("#4B5F4D")); setPadding(0,0,0,24) }
         welcome.addView(description)
         welcome.addView(View(this), LinearLayout.LayoutParams(1,0,1f))
-        val begin = Button(this).apply { text = "Comenzar  →"; styleButton(this); background = android.graphics.drawable.BitmapDrawable(resources, brandBitmap("leaf-texture.jpg")).apply { gravity = android.view.Gravity.FILL; setColorFilter(0x66203816, android.graphics.PorterDuff.Mode.SRC_OVER) }; setOnClickListener { setContentView(panel) } }
+        val begin = Button(this).apply { text = "Comenzar  →"; styleButton(this); background = android.graphics.drawable.BitmapDrawable(resources, brandBitmap("leaf-texture.jpg")).apply { gravity = android.view.Gravity.FILL; setColorFilter(0x66203816, android.graphics.PorterDuff.Mode.SRC_OVER) }; setOnClickListener { showScreen(panel) } }
         begin.textSize = 16f; begin.setTextColor(Color.WHITE)
         begin.outlineProvider = object : android.view.ViewOutlineProvider() { override fun getOutline(view: View, outline: android.graphics.Outline) { outline.setRoundRect(0,0,view.width,view.height,dp(16).toFloat()) } }; begin.clipToOutline = true
         welcome.addView(begin, LinearLayout.LayoutParams(-1,dp(60)))
@@ -179,8 +202,12 @@ class MainActivity : Activity() {
                 }
             })
         }
-        setContentView(ScrollView(this).apply { isFillViewport = true; addView(welcome) })
-        fun refreshVoices() { voices.adapter = adapter(if (direction.selectedItemPosition in 0..1) speech.voices(if(direction.selectedItemPosition == 0) "en" else "es").toList() else emptyList()) }
+        showScreen(ScrollView(this).apply { isFillViewport = true; addView(welcome) })
+        fun refreshVoices() {
+            voiceIds = if (direction.selectedItemPosition in 0..1) speech.voices(if (direction.selectedItemPosition == 0) "en" else "es") else emptyList()
+            val labels = voiceIds.mapIndexed { index, id -> speech.voiceLabel(id, index + 1, listOf("es", "en", "qu", "nah", "ht")[uiLanguage]) }
+            voices.adapter = adapter(labels)
+        }
         direction.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
             override fun onItemSelected(p: android.widget.AdapterView<*>?, v: android.view.View?, position: Int, id: Long) { requested = false; sessionId++; active = false; speech.stop(); meetingAudio.stop(); refreshVoices(); if (position > 1) status.text = localized("Traducción no disponible por el momento") }
             override fun onNothingSelected(p: android.widget.AdapterView<*>?) {}
@@ -203,30 +230,42 @@ class MainActivity : Activity() {
             requested = false
             if(active) return@setOnClickListener
             if(voices.selectedItem == null) refreshVoices()
-            voices.selectedItem?.toString()?.let { speech.selectVoice(it) }
+            voiceIds.getOrNull(voices.selectedItemPosition)?.let { speech.selectVoice(it) }
             val source = if(direction.selectedItemPosition == 0) "es" else "en"
             try {
                 if (mode == "Reunión" && !meetingAudio.start()) { status.text = localized("Conecta un dispositivo de audio para reunión"); return@setOnClickListener }
                 active = true
                 val currentSession = ++sessionId
-                speech.listen(source, { original, detected ->
+                status.text = localized("Preparando modelos locales")
+                speech.listen(source, mode != "Discurso", { original, detected ->
                     val target = if (mode != "Discurso") (if (detected == "es") "en" else "es") else (if (source == "es") "en" else "es")
                     val deliver: (String) -> Unit = { translated ->
                         if (active && currentSession == sessionId) {
-                            val selected = voices.selectedItem?.toString()
+                            val selected = voiceIds.getOrNull(voices.selectedItemPosition)
                             val available = speech.voices(target)
                             val voice = if (selected in available) selected else available.firstOrNull()
                             transcript.append(original+"\n"+translated+"\n\n")
                             if (voice != null && speech.selectVoice(voice)) {
-                                speech.speak(translated)
+                                if (speech.speak(translated) == android.speech.tts.TextToSpeech.ERROR) status.text = localized("Voz local no disponible")
                             } else status.text = localized("Voz local no disponible")
                         }
                     }
-                    if (detected == target) deliver(original) else translation.translate(original,detected,deliver,{ status.text = it.message })
-                }, { active = false; status.text = localized("Reconocimiento")+": "+it })
-                status.text = localized("Escuchando")
-            } catch(e: Exception) { active = false; status.text = e.message }
+                    if (detected == target) deliver(original) else translation.translate(original,detected,deliver,{ if (active && currentSession == sessionId) status.text = localized("Error modelos")+": "+it.message })
+                }, { code ->
+                    if (currentSession == sessionId) {
+                        active = false
+                        meetingAudio.stop()
+                        status.text = localized("Reconocimiento")+": "+recognitionMessage(code)+". "+localized("Pulsa Iniciar para reintentar.")
+                    }
+                }, { if (active && currentSession == sessionId) status.text = localized("Escuchando") })
+            } catch(e: Exception) { active = false; meetingAudio.stop(); speech.stop(); status.text = e.message ?: localized("Reconocimiento") }
         }
+    }
+    private fun recognitionMessage(code: Int): String = when (code) {
+        android.speech.SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> if (uiLanguage == 0) "Modelo de voz local no disponible; instala el idioma en el servicio de reconocimiento de Android" else "Offline speech model unavailable; install the language in Android speech recognition"
+        android.speech.SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> localized("Permiso de micrófono denegado")
+        android.speech.SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> if (uiLanguage == 0) "Micrófono ocupado; vuelve a intentar" else "Microphone busy; retry"
+        else -> "Android speech error $code"
     }
     override fun onDestroy() { active = false; meetingAudio.stop(); speech.close(); translation.close(); super.onDestroy() }
 }

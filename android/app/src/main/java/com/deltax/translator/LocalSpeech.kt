@@ -23,13 +23,18 @@ class LocalSpeech(private val context: Context) {
     fun voices(language: String): List<String> =
         tts?.voices?.filter { !it.isNetworkConnectionRequired && it.locale.language == language }
             ?.map { it.name }?.sorted() ?: emptyList()
+    fun voiceLabel(name: String, index: Int, uiTag: String): String {
+        val voice = tts?.voices?.firstOrNull { it.name == name }
+        val locale = Locale.forLanguageTag(uiTag)
+        return (voice?.locale?.getDisplayName(locale) ?: name) + " · " + index
+    }
     fun selectVoice(name: String): Boolean {
         val engine = tts ?: return false
-        val voice = engine.voices.firstOrNull { it.name == name && !it.isNetworkConnectionRequired } ?: return false
+        val voice = engine.voices?.firstOrNull { it.name == name && !it.isNetworkConnectionRequired } ?: return false
         return engine.setVoice(voice) == TextToSpeech.SUCCESS
     }
     fun speak(text: String): Int = tts?.speak(text, TextToSpeech.QUEUE_ADD, null, java.util.UUID.randomUUID().toString()) ?: TextToSpeech.ERROR
-    fun listen(language: String, result: (String, String) -> Unit, error: (Int) -> Unit) {
+    fun listen(language: String, bilingual: Boolean, result: (String, String) -> Unit, error: (Int) -> Unit, ready: () -> Unit) {
         stop()
         if (Build.VERSION.SDK_INT < 31 || !SpeechRecognizer.isOnDeviceRecognitionAvailable(context)) { error(SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE); return }
         val engine = SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
@@ -38,7 +43,7 @@ class LocalSpeech(private val context: Context) {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, if(language == "es") "es-ES" else "en-US")
             putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-            if (Build.VERSION.SDK_INT >= 34) {
+            if (bilingual && Build.VERSION.SDK_INT >= 34) {
                 putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_DETECTION, true)
                 putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_SWITCH, RecognizerIntent.LANGUAGE_SWITCH_BALANCED)
                 putStringArrayListExtra(RecognizerIntent.EXTRA_LANGUAGE_DETECTION_ALLOWED_LANGUAGES, arrayListOf("es-ES", "en-US"))
@@ -47,21 +52,30 @@ class LocalSpeech(private val context: Context) {
         }
         var detected = language
         running = true
+        val handler = android.os.Handler(android.os.Looper.getMainLooper())
+        fun startRecognition() {
+            if (!running || recognizer !== engine) return
+            detected = language
+            try { engine.startListening(intent) }
+            catch (e: RuntimeException) { running = false; error(SpeechRecognizer.ERROR_CLIENT) }
+        }
+        fun restart() { handler.postDelayed({ startRecognition() }, 200) }
         engine.setRecognitionListener(object : RecognitionListener {
             override fun onLanguageDetection(results: Bundle) {
                 val lang = results.getString(SpeechRecognizer.DETECTED_LANGUAGE)?.substringBefore('-')
-                if (lang == "es" || lang == "en") detected = lang
+                if (bilingual && (lang == "es" || lang == "en")) detected = lang
             }
             override fun onResults(bundle: Bundle?) {
+                if (!running || recognizer !== engine) return
                 bundle?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.let { result(it, detected) }
-                if (running) engine.startListening(intent)
+                restart()
             }
             override fun onError(code: Int) {
-                if (!running) return
-                if (code == SpeechRecognizer.ERROR_NO_MATCH || code == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) engine.startListening(intent)
+                if (!running || recognizer !== engine) return
+                if (code == SpeechRecognizer.ERROR_NO_MATCH || code == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) restart()
                 else { running = false; error(code) }
             }
-            override fun onReadyForSpeech(params: Bundle?) {}
+            override fun onReadyForSpeech(params: Bundle?) { if (running && recognizer === engine) ready() }
             override fun onBeginningOfSpeech() {}
             override fun onRmsChanged(rmsdB: Float) {}
             override fun onBufferReceived(buffer: ByteArray?) {}
@@ -70,10 +84,19 @@ class LocalSpeech(private val context: Context) {
             override fun onEvent(eventType: Int, params: Bundle?) {}
         })
         if (Build.VERSION.SDK_INT >= 33) {
-            val required = if (Build.VERSION.SDK_INT >= 34) listOf("es-ES", "en-US") else listOf(if (language == "es") "es-ES" else "en-US")
+            val required = if (bilingual && Build.VERSION.SDK_INT >= 34) listOf("es-ES", "en-US") else listOf(if (language == "es") "es-ES" else "en-US")
+            val actual = mutableListOf<String>()
             fun prepare(index: Int) {
                 if (!running || recognizer !== engine) return
-                if (index == required.size) { engine.startListening(intent); return }
+                if (index == required.size) {
+                    actual.firstOrNull { it.substringBefore('-') == language }?.let { intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, it) }
+                    if (bilingual && Build.VERSION.SDK_INT >= 34) {
+                        intent.putStringArrayListExtra(RecognizerIntent.EXTRA_LANGUAGE_DETECTION_ALLOWED_LANGUAGES, ArrayList(actual))
+                        intent.putStringArrayListExtra(RecognizerIntent.EXTRA_LANGUAGE_SWITCH_ALLOWED_LANGUAGES, ArrayList(actual))
+                    }
+                    startRecognition()
+                    return
+                }
                 val tag = required[index]
                 val request = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                     putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
@@ -83,11 +106,15 @@ class LocalSpeech(private val context: Context) {
                 engine.checkRecognitionSupport(request, context.mainExecutor, object : RecognitionSupportCallback {
                     override fun onSupportResult(support: RecognitionSupport) {
                         if (!running || recognizer !== engine) return
-                        if (support.installedOnDeviceLanguages.any { it.replace('_','-').equals(tag, true) }) {
+                        val installed = support.installedOnDeviceLanguages.map { it.replace('_','-') }
+                        val matching = installed.firstOrNull { it.equals(tag, true) }
+                            ?: installed.firstOrNull { it.substringBefore('-').equals(tag.substringBefore('-'), true) }
+                        if (matching != null) {
+                            actual.add(matching)
                             prepare(index + 1)
                         } else if (Build.VERSION.SDK_INT >= 34) {
                             engine.triggerModelDownload(request, context.mainExecutor, object : ModelDownloadListener {
-                                override fun onSuccess() { prepare(index + 1) }
+                                override fun onSuccess() { if (running && recognizer === engine) { actual.add(tag); prepare(index + 1) } }
                                 override fun onProgress(completedPercent: Int) {}
                                 override fun onScheduled() { if (running && recognizer === engine) { running = false; error(SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE) } }
                                 override fun onError(code: Int) { if (running && recognizer === engine) { running = false; error(code) } }
@@ -99,13 +126,18 @@ class LocalSpeech(private val context: Context) {
                         }
                     }
                     override fun onError(code: Int) {
-                        if (running && recognizer === engine) { running = false; error(code) }
+                        if (!running || recognizer !== engine) return
+                        if (code == SpeechRecognizer.ERROR_CANNOT_CHECK_SUPPORT) {
+                            // Some providers do not expose the capability query. Attempt the actual offline recognition.
+                            actual.add(tag)
+                            prepare(index + 1)
+                        } else { running = false; error(code) }
                     }
                 })
             }
             prepare(0)
-        } else engine.startListening(intent)
+        } else startRecognition()
     }
-    fun stop() { running = false; recognizer?.cancel(); recognizer?.destroy(); recognizer = null }
+    fun stop() { running = false; recognizer?.cancel(); recognizer?.destroy(); recognizer = null; tts?.stop() }
     fun close() { stop(); tts?.shutdown(); tts = null }
 }
