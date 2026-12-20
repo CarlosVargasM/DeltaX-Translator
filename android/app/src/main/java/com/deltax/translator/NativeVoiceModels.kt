@@ -82,6 +82,11 @@ class NativeVoiceModels(context: Context) : AutoCloseable {
         }
     }
 
+    @Synchronized fun convert(pcm16k: FloatArray): FloatArray {
+        val (mel, frames) = RvcMel.compute(pcm16k)
+        return convert(pcm16k, mel, frames)
+    }
+
     @Synchronized fun convert(pcm16k: FloatArray, logMel: FloatArray, melFrames: Int): FloatArray {
         val features = features(pcm16k)
         val salience = pitchSalience(logMel, melFrames)
