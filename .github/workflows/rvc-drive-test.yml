@@ -52,6 +52,9 @@ jobs:
           import sys
           sys.path.insert(0,"translator")
           import soundfile as sf
+          import torch
+          from fairseq.data.dictionary import Dictionary
+          torch.serialization.add_safe_globals([Dictionary])
           from selected_voice import SelectedVoice
           voice = SelectedVoice()
           voice.select("Sean Connery")
