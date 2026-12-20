@@ -10,9 +10,28 @@ class Recognition:
     def __init__(self, language=None, device="cpu", model=None):
         self.language = language
         self.audio_filter = None
+        self.device = device
+        self.mms = None
         self.model = model or WhisperModel("small", device=device, compute_type="int8")
 
+    def _transcribe_mms(self, audio):
+        import torch
+        from transformers import AutoProcessor, Wav2Vec2ForCTC
+        code = {'qu': 'quy', 'na': 'nhn', 'ht': 'hat'}[self.language]
+        if self.mms is None:
+            name = 'facebook/mms-1b-all'
+            self.mms = (AutoProcessor.from_pretrained(name), Wav2Vec2ForCTC.from_pretrained(name).to(self.device).eval())
+        processor, model = self.mms
+        processor.tokenizer.set_target_lang(code)
+        model.load_adapter(code)
+        inputs = processor(np.asarray(audio, dtype=np.float32).reshape(-1), sampling_rate=16000, return_tensors='pt').to(self.device)
+        with torch.inference_mode():
+            ids = model(**inputs).logits.argmax(dim=-1)
+        return processor.batch_decode(ids)[0].strip(), self.language
+
     def transcribe(self, audio):
+        if self.language in ('qu', 'na', 'ht'):
+            return self._transcribe_mms(audio)
         segments, info = self.model.transcribe(
             np.asarray(audio, dtype=np.float32).reshape(-1),
             language=self.language, vad_filter=True,
@@ -21,6 +40,11 @@ class Recognition:
         return " ".join(s.text.strip() for s in segments).strip(), info.language
 
     def transcribe_segments(self, audio):
+        if self.language in ('qu', 'na', 'ht'):
+            text, language = self._transcribe_mms(audio)
+            if text:
+                yield text, language
+            return
         audio = np.asarray(audio, dtype=np.float32).reshape(-1)
         segments, info = self.model.transcribe(audio, language=self.language, vad_filter=True, multilingual=self.language is None, condition_on_previous_text=False)
         for segment in segments:
