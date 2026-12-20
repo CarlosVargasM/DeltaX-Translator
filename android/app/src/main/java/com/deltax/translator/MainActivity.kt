@@ -236,13 +236,13 @@ class MainActivity : Activity() {
             setTextColor(color("#23372A")); textSize = 12f; minWidth = 0; minimumWidth = 0
             minHeight = dp(40); minimumHeight = dp(40); setPadding(dp(5),0,dp(5),0); maxLines = 2
         }
-        val voiceRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val voiceRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false }
         val voiceButton = smallButton(localized("Voz de salida"))
         val previewButton = smallButton(localized("Probar voz"))
         voiceRow.addView(voiceButton, LinearLayout.LayoutParams(0,dp(44),1.8f).apply { rightMargin = dp(6) })
         voiceRow.addView(previewButton, LinearLayout.LayoutParams(0,dp(44),1f))
         audioBox.addView(voiceRow)
-        val routeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val routeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false }
         val routeButton = smallButton(localized("Dispositivo de salida"))
         val volumeButton = smallButton(localized("Volumen"))
         routeRow.addView(routeButton, LinearLayout.LayoutParams(0,dp(44),1.8f).apply { rightMargin = dp(6) })
@@ -251,6 +251,8 @@ class MainActivity : Activity() {
         val autoPlayback = Switch(this).apply {
             text = localized("Reproducir automáticamente"); isChecked = true; textSize = 13f
             setTextColor(color("#23372A")); minHeight = dp(36); setPadding(0,0,dp(4),0)
+            thumbTintList = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked),intArrayOf()),intArrayOf(color("#314D34"),color("#AAB4A7")))
+            trackTintList = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked),intArrayOf()),intArrayOf(color("#B5CBB2"),color("#D4DBD0")))
         }
         audioBox.addView(autoPlayback, LinearLayout.LayoutParams(-1,-2).apply { topMargin = dp(3) })
         val action = Button(this).apply { styleButton(this) }
