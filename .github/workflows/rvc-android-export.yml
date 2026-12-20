@@ -172,3 +172,16 @@ jobs:
               print("RMVPE inference OK:",output.shape)
           '@ | python -
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Prepare private Android model bundle
+        shell: pwsh
+        run: |
+          @'
+          import pathlib, rvc_python, zipfile
+          candidates = list(pathlib.Path(".").rglob("rmvpe.onnx")) + list(pathlib.Path(rvc_python.__file__).parent.rglob("rmvpe.onnx"))
+          with zipfile.ZipFile("android-rvc-models.zip","w",compression=zipfile.ZIP_DEFLATED) as z:
+              for name in ("hubert.onnx","sean_connery.onnx","sean_connery_vectors.bin"):
+                  z.write(name,name)
+              z.write(candidates[0],"rmvpe.onnx")
+          print("Model bundle prepared:",pathlib.Path("android-rvc-models.zip").stat().st_size)
+          '@ | python -
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
