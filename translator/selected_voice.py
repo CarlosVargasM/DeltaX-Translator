@@ -12,12 +12,14 @@ class SelectedVoice:
         self.speaker = None
         self.qwen = {}
         self.mms = {}
+        self.rvc = {} 
+        self.device = device
 
     def voices(self):
-        return list(self.PRESETS) + ['Scottish Gentleman', 'Qwen Ryan']
+        return list(self.PRESETS) + ['Scottish Gentleman', 'Qwen Ryan', 'Sean Connery']
 
     def select(self, speaker):
-        if speaker in ('Scottish Gentleman', 'Qwen Ryan'):
+        if speaker in ('Scottish Gentleman', 'Qwen Ryan', 'Sean Connery'):
             self.speaker = speaker
             return
         name = next((n for n in self.PRESETS if n.casefold()==speaker.casefold()), None)
@@ -27,6 +29,8 @@ class SelectedVoice:
 
     def synthesize(self, text, language):
         with self.lock:
+            if self.speaker == 'Sean Connery':
+                return self._synthesize_rvc(text, language)
             if language in ("qu", "ht"):
                 import torch
                 from transformers import VitsModel, AutoTokenizer
@@ -60,3 +64,35 @@ class SelectedVoice:
                 self.models[path] = PiperVoice.load(model, config_path=config)
             chunks = list(self.models[path].synthesize(text))
             return np.concatenate([c.audio_float_array for c in chunks]), chunks[0].sample_rate
+
+    def _synthesize_rvc(self, text, language):
+        import os
+        import tempfile
+        from pathlib import Path
+        import soundfile as sf
+        model = Path(os.environ.get("DELTAX_RVC_SEAN_MODEL", "voices/sean_connery.pth"))
+        index = Path(os.environ.get("DELTAX_RVC_SEAN_INDEX", "voices/sean_connery.index"))
+        if not model.is_file() or not index.is_file():
+            raise FileNotFoundError("Configure local Sean Connery RVC model and index paths")
+        try:
+            from rvc_python.infer import RVCInference
+        except ImportError as exc:
+            raise RuntimeError("Install the RVC backend: pip install rvc-python") from exc
+        previous = self.speaker
+        try:
+            self.speaker = "Ryan"
+            wave, rate = self.synthesize(text, language)
+        finally:
+            self.speaker = previous
+        key = (str(model.resolve()), str(index.resolve()))
+        if key not in self.rvc:
+            engine = RVCInference(device=self.device)
+            engine.load_model(key[0], index_path=key[1])
+            self.rvc[key] = engine
+        with tempfile.TemporaryDirectory() as tmp:
+            source = str(Path(tmp) / "source.wav")
+            output = str(Path(tmp) / "converted.wav")
+            sf.write(source, wave, rate)
+            self.rvc[key].infer_file(source, output)
+            converted, sample_rate = sf.read(output, dtype="float32")
+        return converted, sample_rate
