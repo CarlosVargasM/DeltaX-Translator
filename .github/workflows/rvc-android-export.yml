@@ -110,6 +110,17 @@ jobs:
               candidates = list(Path(rvc_python.__file__).parent.rglob("hubert_base.pt"))
           assert candidates, "HuBERT checkpoint not found"
           models, _, _ = checkpoint_utils.load_model_ensemble_and_task([str(candidates[0])])
+          import fairseq.models.wav2vec.wav2vec2 as wav2vec
+          import torch.nn.functional as F
+          def dynamic_pad(x, multiple, dim=-1, value=0):
+              if x is None:
+                  return None, 0
+              dim = dim % x.ndim
+              remainder = (-x.shape[dim]) % multiple
+              pads = [0,0] * (x.ndim-dim)
+              pads[-1] = remainder
+              return F.pad(x,pads,value=value), remainder
+          wav2vec.pad_to_multiple = dynamic_pad
           class Features(torch.nn.Module):
               def __init__(self, model):
                   super().__init__()
@@ -125,5 +136,18 @@ jobs:
               features = session.run(None,{"audio":np.zeros((1,n),dtype=np.float32)})[0]
               assert features.shape[-1]==768 and np.isfinite(features).all()
               print("HuBERT inference OK:",n,features.shape)
+          '@ | python -
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Validate existing RMVPE ONNX
+        shell: pwsh
+        run: |
+          @'
+          import pathlib, rvc_python, onnx, onnxruntime as ort
+          candidates = list(pathlib.Path(".").rglob("rmvpe.onnx")) + list(pathlib.Path(rvc_python.__file__).parent.rglob("rmvpe.onnx"))
+          assert candidates, "RMVPE ONNX missing"
+          onnx.checker.check_model(str(candidates[0]))
+          session = ort.InferenceSession(str(candidates[0]),providers=["CPUExecutionProvider"])
+          print("RMVPE inputs:",[(x.name,x.shape,x.type) for x in session.get_inputs()])
+          print("RMVPE outputs:",[(x.name,x.shape,x.type) for x in session.get_outputs()])
           '@ | python -
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
