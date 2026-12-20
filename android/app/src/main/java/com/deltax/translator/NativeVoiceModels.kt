@@ -8,20 +8,39 @@ import ai.onnxruntime.OnnxTensor
 import java.nio.FloatBuffer
 import java.nio.LongBuffer
 
-class NativeVoiceModels(context: Context) : AutoCloseable {
+class NativeVoiceModels(private val context: Context) : AutoCloseable {
     private val directory = File(context.filesDir, "rvc")
     private val environment = OrtEnvironment.getEnvironment()
     private val sessions = mutableMapOf<String, OrtSession>()
     private val retrieval by lazy { RvcRetrieval(File(directory, "sean_connery_vectors.bin")) }
     private val required = listOf("hubert.onnx", "rmvpe.onnx", "sean_connery.onnx")
 
-    fun missingModels(): List<String> = required.filter {
-        !File(directory, it).let { file -> file.isFile && file.length() > 0 }
+    private val allFiles = required + "sean_connery_vectors.bin"
+    fun missingModels(): List<String> {
+        val assets = context.assets.list("rvc")?.toSet() ?: emptySet()
+        return allFiles.filter { name ->
+            !File(directory,name).let { it.isFile && it.length()>0 } && name !in assets
+        }
+    }
+    private fun installModels() {
+        directory.mkdirs()
+        for (name in allFiles) {
+            val target = File(directory,name)
+            if (target.isFile && target.length()>0) continue
+            val temp = File(directory,"$name.tmp")
+            try {
+                context.assets.open(name.let { "rvc/$it" }).use { input ->
+                    temp.outputStream().use { output -> input.copyTo(output) }
+                }
+                check(temp.length()>0 && temp.renameTo(target)) { "Cannot install $name" }
+            } finally { temp.delete() }
+        }
     }
 
     @Synchronized fun load() {
         check(missingModels().isEmpty()) { "Missing RVC models: " + missingModels().joinToString() }
         try {
+            installModels()
             for (name in required) {
                 if (name !in sessions) {
                     OrtSession.SessionOptions().use { options ->
