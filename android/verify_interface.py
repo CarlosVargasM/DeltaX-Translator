@@ -58,15 +58,31 @@ try:
         if index: tap(mode)
         ns=tree()
         find(ns,mode)
-        find(ns,"Lo que se escucha"); find(ns,"Traducción")
-        find(ns,"Iniciar")
+        find(ns,{"Discurso":"Iniciar discurso","Conversación":"Iniciar conversación","Reunión":"Iniciar reunión"}[mode])
+        find(ns,"Probar voz"); find(ns,"Volumen")
+        auto=find(ns,"Reproducir automáticamente")
+        assert auto.get("checked")=="true", "Automatic playback must start enabled"
+        voice=next(n for n in ns if n.get("text","").startswith("Voz de salida"))
+        assert voice.get("clickable")=="true"
         assert not any(n.get("text","") in ("ES","EN","QU","NA","HT") for n in ns)
         assert not any("en-AU-language" in n.get("text","") for n in ns)
         spinners=[n for n in ns if n.get("class")=="android.widget.Spinner"]
         assert len(spinners)==1,len(spinners)
         assert find(ns,mode).get("selected")=="true", "Mode not selected: "+mode
+        if mode=="Discurso":
+            find(ns,"Lo que se escucha"); find(ns,"Traducción"); find(ns,"Dispositivo de salida")
+            assert any("Español → English" in n.get("text","") for n in ns)
+            assert not any(n.get("text","")=="Intervenciones" for n in ns)
+        elif mode=="Conversación":
+            find(ns,"Español"); find(ns,"English"); find(ns,"Dispositivo de salida")
+            assert any("Español ↔ English" in n.get("text","") for n in ns)
+            assert not any(n.get("text","")=="Lo que se escucha" for n in ns)
+        else:
+            find(ns,"Intervenciones"); find(ns,"Hora"); find(ns,"Original / Traducción")
+            assert any(n.get("text","").startswith("Dispositivo de reunión") for n in ns)
+            assert not any(n.get("text","")=="Lo que se escucha" for n in ns)
         capture(filename)
-        report["screens"].append({"name":mode,"visible_panels":True,"single_selector":True,"selected":True})
+        report["screens"].append({"name":mode,"distinct_layout":True,"voice_control":True,"auto_playback_switch":True,"single_translation_selector":True,"selected":True})
     report["result"]="pass"
 finally:
     (OUT/"interface-results.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")

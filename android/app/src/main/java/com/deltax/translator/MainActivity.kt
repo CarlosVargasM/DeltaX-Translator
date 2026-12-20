@@ -1,5 +1,9 @@
 package com.deltax.translator
 import android.app.Activity
+import android.app.AlertDialog
+import android.media.AudioManager
+import android.media.MediaRouter2
+import android.content.Context
 import android.os.Bundle
 import android.Manifest
 import android.content.pm.PackageManager
@@ -58,7 +62,28 @@ class MainActivity : Activity() {
         listOf("Elige el idioma y pulsa Iniciar.", "Choose the language and press Start.", "Simita akllay hinaspa Qallariy ñitiy.", "Xikpejpena tajtul wan xikpachua Pewa.", "Chwazi lang lan epi peze Kòmanse."),
         listOf("Escucha y traduce en una dirección.", "Listen and translate in one direction.", "Uyariy hinaspa tikray.", "Xikaki wan xikpataka.", "Koute epi tradui nan yon direksyon."),
         listOf("Alterna entre los idiomas de la conversación.", "Switch between the conversation languages.", "Rimanakuypa simikunata tikray.", "Xikpataka tajtaketzalis.", "Altène ant lang konvèsasyon an."),
-        listOf("Usa el dispositivo de audio conectado.", "Use the connected audio device.", "Tinkisqa uyariy llamkanata llamkachiy.", "Xiktekipanu audio.", "Sèvi ak aparèy odyo ki konekte a.")
+        listOf("Usa el dispositivo de audio conectado.", "Use the connected audio device.", "Tinkisqa uyariy llamkanata llamkachiy.", "Xiktekipanu audio.", "Sèvi ak aparèy odyo ki konekte a."),
+        listOf("Idioma inicial", "Starting language", "Qallariy simi", "Tajtul pal pewa", "Lang kòmansman"),
+        listOf("Voz de salida", "Output voice", "Lluqsimuq kunka", "Tajtaketzalis", "Vwa sòti"),
+        listOf("Automática", "Automatic", "Kikinmanta", "Selti", "Otomatik"),
+        listOf("Probar voz", "Test voice", "Kunkata malliy", "Xikaki tajtul", "Teste vwa"),
+        listOf("Salida de audio", "Audio output", "Uyariypa lluqsiynin", "Audio pal taki", "Sòti odyo"),
+        listOf("Dispositivo de salida", "Output device", "Lluqsimuq llamkana", "Audio pal kisa", "Aparèy sòti"),
+        listOf("Volumen", "Volume", "Kunka kallpa", "Tajtul chikawak", "Volim"),
+        listOf("Reproducir automáticamente", "Play automatically", "Kikinmanta uyarichiy", "Selti takaki", "Jwe otomatikman"),
+        listOf("Reproducir", "Play", "Uyarichiy", "Xikaki", "Jwe"),
+        listOf("Reproduciendo", "Playing", "Uyarichkan", "Takaki", "Ap jwe"),
+        listOf("Iniciar discurso", "Start speech", "Rimayta qallariy", "Pewa tajtul", "Kòmanse diskou"),
+        listOf("Iniciar conversación", "Start conversation", "Rimanakuyta qallariy", "Pewa mujmusta", "Kòmanse konvèsasyon"),
+        listOf("Iniciar reunión", "Start meeting", "Tantanakuyta qallariy", "Pewa nechikulis", "Kòmanse reyinyon"),
+        listOf("Intervenciones", "Contributions", "Rimaykuna", "Tajtaketzalis", "Entèvansyon"),
+        listOf("Hora", "Time", "Pacha", "Tunal", "Lè"),
+        listOf("Original / Traducción", "Original / Translation", "Rimay / Tikray", "Tajtul / Pataka", "Orijinal / Tradiksyon"),
+        listOf("Esperando intervenciones…", "Waiting for contributions…", "Rimaykunata suyachkan…", "Tikchixtuk tajtul…", "Ap tann entèvansyon…"),
+        listOf("Entrada y salida", "Input and output", "Yaykuy lluqsiy", "Kalaki wan kisa", "Antre ak sòti"),
+        listOf("Dispositivo de reunión", "Meeting audio device", "Tantanakuypaq uyariy", "Audio pal nechikulis", "Aparèy odyo reyinyon"),
+        listOf("Cancelar", "Cancel", "Saqiy", "Muketza", "Anile"),
+        listOf("No hay un dispositivo disponible", "No device available", "Llamkana mana kanchu", "Inte kan audio", "Pa gen aparèy disponib")
     )
     private fun localized(s: String): String = dictionary.firstOrNull { it.contains(s) }?.get(uiLanguage) ?: s
     private var ready = false
@@ -187,13 +212,10 @@ class MainActivity : Activity() {
         header.addView(back, FrameLayout.LayoutParams(dp(44),dp(44),Gravity.START or Gravity.CENTER_VERTICAL))
         panel.addView(header, LinearLayout.LayoutParams(-1,dp(58)).apply { bottomMargin = dp(12) })
         val modeNames = listOf("Discurso", "Conversación", "Reunión")
-        val modeDescriptions = listOf("Escucha y traduce en una dirección.", "Alterna entre los idiomas de la conversación.", "Usa el dispositivo de audio conectado.")
         var mode = "Discurso"
         val modeButtons = mutableListOf<Button>()
         val modeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         panel.addView(modeRow, LinearLayout.LayoutParams(-1,dp(54)).apply { bottomMargin = dp(8) })
-        val modeHint = TextView(this).apply { textSize = 13f; setTextColor(color("#4B5F4D")); minHeight = dp(32) }
-        panel.addView(modeHint)
         val directionLabel = heading("Traducir")
         panel.addView(directionLabel, LinearLayout.LayoutParams(-1,-2).apply { topMargin = dp(7); bottomMargin = dp(5) })
         direction = Spinner(this, Spinner.MODE_DROPDOWN).apply {
@@ -204,6 +226,33 @@ class MainActivity : Activity() {
         }
         // Native dropdown remains a single control; the selected row carries a visible arrow.
         panel.addView(direction, LinearLayout.LayoutParams(-1,dp(48)).apply { bottomMargin = dp(10) })
+        val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val audioBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = rounded("#F0F3E9","#CAD5C5",12); setPadding(dp(10),dp(8),dp(10),dp(7)) }
+        panel.addView(audioBox, LinearLayout.LayoutParams(-1,-2).apply { bottomMargin = dp(10) })
+        val audioHeader = heading("Salida de audio")
+        audioBox.addView(audioHeader, LinearLayout.LayoutParams(-1,-2).apply { bottomMargin = dp(6) })
+        fun smallButton(label: String) = Button(this).apply {
+            text = label; styleButton(this); background = ripple("#FFFFFF","#BBC5B3",9,true)
+            setTextColor(color("#23372A")); textSize = 12f; minWidth = 0; minimumWidth = 0
+            minHeight = dp(40); minimumHeight = dp(40); setPadding(dp(5),0,dp(5),0); maxLines = 2
+        }
+        val voiceRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val voiceButton = smallButton(localized("Voz de salida"))
+        val previewButton = smallButton(localized("Probar voz"))
+        voiceRow.addView(voiceButton, LinearLayout.LayoutParams(0,dp(44),1.8f).apply { rightMargin = dp(6) })
+        voiceRow.addView(previewButton, LinearLayout.LayoutParams(0,dp(44),1f))
+        audioBox.addView(voiceRow)
+        val routeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val routeButton = smallButton(localized("Dispositivo de salida"))
+        val volumeButton = smallButton(localized("Volumen"))
+        routeRow.addView(routeButton, LinearLayout.LayoutParams(0,dp(44),1.8f).apply { rightMargin = dp(6) })
+        routeRow.addView(volumeButton, LinearLayout.LayoutParams(0,dp(44),1f))
+        audioBox.addView(routeRow, LinearLayout.LayoutParams(-1,-2).apply { topMargin = dp(5) })
+        val autoPlayback = Switch(this).apply {
+            text = localized("Reproducir automáticamente"); isChecked = true; textSize = 13f
+            setTextColor(color("#23372A")); minHeight = dp(36); setPadding(0,0,dp(4),0)
+        }
+        audioBox.addView(autoPlayback, LinearLayout.LayoutParams(-1,-2).apply { topMargin = dp(3) })
         val action = Button(this).apply { styleButton(this) }
         panel.addView(action, LinearLayout.LayoutParams(-1,dp(52)).apply { bottomMargin = dp(8) })
         val statusRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -211,17 +260,134 @@ class MainActivity : Activity() {
         statusRow.addView(stateDot, LinearLayout.LayoutParams(dp(10),dp(10)).apply { rightMargin = dp(8) })
         status = TextView(this).apply { textSize = 13f; setTextColor(color("#4B5F4D")); accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
         statusRow.addView(status,LinearLayout.LayoutParams(0,-2,1f))
-        panel.addView(statusRow,LinearLayout.LayoutParams(-1,-2).apply { bottomMargin = dp(12) })
+        panel.addView(statusRow,LinearLayout.LayoutParams(-1,-2).apply { bottomMargin = dp(10) })
+        val resultsHost = FrameLayout(this)
+        panel.addView(resultsHost, LinearLayout.LayoutParams(-1,0,1f))
+        val speechLayout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val originalHeader = heading("Lo que se escucha")
         val translationHeader = heading("Traducción")
         originalTranscript = TextView(this)
         translatedTranscript = TextView(this)
         val originalScroll = ScrollView(this)
         val translatedScroll = ScrollView(this)
-        panel.addView(resultPane(originalHeader, originalTranscript, originalScroll, "Esperando voz…"), LinearLayout.LayoutParams(-1,0,1f).apply { bottomMargin = dp(10) })
-        panel.addView(resultPane(translationHeader, translatedTranscript, translatedScroll, "Esperando traducción…"), LinearLayout.LayoutParams(-1,0,1f))
+        val originalPane = resultPane(originalHeader, originalTranscript, originalScroll, "Esperando voz…")
+        speechLayout.addView(originalPane, LinearLayout.LayoutParams(-1,0,1f).apply { bottomMargin = dp(8) })
+        val translationPane = resultPane(translationHeader, translatedTranscript, translatedScroll, "Esperando traducción…").apply {
+            background = rounded("#E7F0E5","#B5CBB2",12)
+        }
+        translatedTranscript.textSize = 18f
+        val replayButton = smallButton("🔊 "+localized("Reproducir")).apply { isEnabled = false; alpha = 0.55f }
+        translationPane.addView(replayButton, LinearLayout.LayoutParams(-1,dp(42)).apply { topMargin = dp(7) })
+        speechLayout.addView(translationPane, LinearLayout.LayoutParams(-1,0,1.7f))
+
+        val conversationScroll = ScrollView(this).apply { isFillViewport = true }
+        val conversationLog = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0,dp(4),0,dp(8)) }
+        conversationScroll.addView(conversationLog, FrameLayout.LayoutParams(-1,-2))
+        fun languageName(code: String) = if (code == "es") "Español" else "English"
+        fun textView(value: String, size: Float, ink: String = "#23372A") = TextView(this).apply {
+            text = value; textSize = size; setTextColor(color(ink)); setTextIsSelectable(true)
+        }
+        fun conversationBubble(source: String, original: String, target: String? = null): Pair<FrameLayout,TextView> {
+            val left = source == "es"
+            val row = FrameLayout(this)
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; background = rounded(if (left) "#FFFFFF" else "#E7F0E5",if (left) "#CAD5C5" else "#B5CBB2",14)
+                setPadding(dp(12),dp(10),dp(12),dp(10))
+                addView(heading(languageName(source)))
+                addView(textView(original,16f),LinearLayout.LayoutParams(-1,-2).apply { topMargin = dp(4) })
+            }
+            val translation = textView(localized("Esperando traducción…"),16f,"#7A8A7C")
+            if (target != null) {
+                card.addView(View(this).apply { setBackgroundColor(color("#CAD5C5")) },LinearLayout.LayoutParams(-1,dp(1)).apply { topMargin = dp(8); bottomMargin = dp(8) })
+                card.addView(heading(languageName(target)))
+                card.addView(translation,LinearLayout.LayoutParams(-1,-2).apply { topMargin = dp(4) })
+            }
+            val width = (resources.displayMetrics.widthPixels * 0.74f).toInt()
+            row.addView(card, FrameLayout.LayoutParams(width,-2,if (left) Gravity.START else Gravity.END))
+            return row to translation
+        }
+        val esWait = conversationBubble("es", localized("Esperando voz…")).first
+        val enWait = conversationBubble("en", localized("Esperando voz…")).first
+        conversationLog.addView(esWait, LinearLayout.LayoutParams(-1,-2).apply { bottomMargin = dp(12) })
+        conversationLog.addView(enWait, LinearLayout.LayoutParams(-1,-2))
+        var conversationHasMessages = false
+
+        val meetingLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; background = rounded("#FFFFFF","#CAD5C5",12); setPadding(dp(10),dp(10),dp(10),dp(8))
+        }
+        val meetingTitle = heading("Intervenciones").apply { textSize = 15f }
+        meetingLayout.addView(meetingTitle, LinearLayout.LayoutParams(-1,-2).apply { bottomMargin = dp(8) })
+        val meetingColumns = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setBackgroundColor(color("#F0F3E9")); setPadding(0,dp(7),0,dp(7)) }
+        val timeHeading = heading("Hora").apply { gravity = Gravity.CENTER }
+        val meetingTextHeading = heading("Original / Traducción")
+        meetingColumns.addView(timeHeading, LinearLayout.LayoutParams(dp(64),-2))
+        meetingColumns.addView(meetingTextHeading,LinearLayout.LayoutParams(0,-2,1f).apply { leftMargin = dp(8) })
+        meetingLayout.addView(meetingColumns)
+        val meetingScroll = ScrollView(this).apply { isFillViewport = true }
+        val meetingLog = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val meetingWait = textView(localized("Esperando intervenciones…"),16f,"#7A8A7C").apply { setPadding(dp(10),dp(14),dp(10),dp(14)) }
+        meetingLog.addView(meetingWait)
+        meetingScroll.addView(meetingLog,FrameLayout.LayoutParams(-1,-2))
+        meetingLayout.addView(meetingScroll,LinearLayout.LayoutParams(-1,0,1f))
+        var meetingHasMessages = false
+        fun meetingEntry(source: String, original: String, target: String): Pair<LinearLayout,TextView> {
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0,dp(10),0,dp(10)) }
+            val stamp = java.text.SimpleDateFormat("HH:mm:ss",java.util.Locale.getDefault()).format(java.util.Date())
+            row.addView(textView(stamp,12f,"#4B5F4D").apply { gravity = Gravity.CENTER },LinearLayout.LayoutParams(dp(64),-2))
+            val message = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8),0,dp(4),0) }
+            message.addView(heading(languageName(source)))
+            message.addView(textView(original,15f),LinearLayout.LayoutParams(-1,-2).apply { bottomMargin = dp(8) })
+            message.addView(heading(languageName(target)))
+            val translated = textView(localized("Esperando traducción…"),17f,"#7A8A7C")
+            message.addView(translated)
+            row.addView(message,LinearLayout.LayoutParams(0,-2,1f))
+            return row to translated
+        }
+        val selectedVoices = mutableMapOf<String,String>()
+        var lastSpoken: Pair<String,String>? = null
         var hasOriginal = false
         var hasTranslation = false
+        fun selectedTarget() = if (direction.selectedItemPosition == 1) "es" else "en"
+        fun appendOriginal(original: String, source: String, target: String): (String) -> Unit {
+            return when (mode) {
+                "Conversación" -> {
+                    if (!conversationHasMessages) { conversationLog.removeAllViews(); conversationHasMessages = true }
+                    val (row,translated) = conversationBubble(source,original,target)
+                    conversationLog.addView(row,LinearLayout.LayoutParams(-1,-2).apply { bottomMargin = dp(10) })
+                    conversationScroll.post { conversationScroll.fullScroll(View.FOCUS_DOWN) }
+                    val updater: (String) -> Unit = { value ->
+                        translated.setTextColor(color("#23372A")); translated.text = value
+                        conversationScroll.post { conversationScroll.fullScroll(View.FOCUS_DOWN) }
+                    }
+                    updater
+                }
+                "Reunión" -> {
+                    if (!meetingHasMessages) { meetingLog.removeAllViews(); meetingHasMessages = true }
+                    val (row,translated) = meetingEntry(source,original,target)
+                    meetingLog.addView(row)
+                    meetingLog.addView(View(this).apply { setBackgroundColor(color("#CAD5C5")) },LinearLayout.LayoutParams(-1,dp(1)))
+                    meetingScroll.post { meetingScroll.fullScroll(View.FOCUS_DOWN) }
+                    val updater: (String) -> Unit = { value ->
+                        translated.setTextColor(color("#23372A")); translated.text = value
+                        meetingScroll.post { meetingScroll.fullScroll(View.FOCUS_DOWN) }
+                    }
+                    updater
+                }
+                else -> {
+                    if (!hasOriginal) { originalTranscript.text = ""; originalTranscript.setTextColor(color("#23372A")); hasOriginal = true }
+                    originalTranscript.append(original+"\n\n")
+                    originalScroll.post { originalScroll.fullScroll(View.FOCUS_DOWN) }
+                    val updater: (String) -> Unit = { value ->
+                        if (!hasTranslation) { translatedTranscript.text = ""; translatedTranscript.setTextColor(color("#23372A")); hasTranslation = true }
+                        translatedTranscript.append(value+"\n\n")
+                        translatedScroll.post { translatedScroll.fullScroll(View.FOCUS_DOWN) }
+                        lastSpoken = target to value
+                        replayButton.isEnabled = true; replayButton.alpha = 1f
+                    }
+                    updater
+                }
+            }
+        }
         var statusKey = "Preparando modelos locales"
         fun showStatus(key: String, detail: String = "") {
             statusKey = key
@@ -229,30 +395,137 @@ class MainActivity : Activity() {
             stateDot.background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(color(when {
-                    key == "Escuchando" || key == "Traducción lista" -> "#4C8560"
+                    key == "Escuchando" || key == "Traducción lista" || key == "Reproduciendo" -> "#4C8560"
                     key == "Traduciendo" || key == "Preparando modelos locales" -> "#A28A48"
                     key == "Reconocimiento" || key == "Error modelos" || key == "Voz local no disponible" || key == "Permiso de micrófono denegado" -> "#AE5B4D"
                     else -> "#8B9C89"
                 }))
             }
         }
+        var playbackActive = false
+        fun voiceOptions(language: String) = speech.voices(language)
+        fun voiceDisplay(language: String): String {
+            val chosen = selectedVoices[language] ?: return localized("Automática")
+            val options = voiceOptions(language)
+            val index = options.indexOf(chosen)
+            return if (index < 0) localized("Automática") else speech.voiceLabel(chosen,index+1,listOf("es","en","qu","nah","ht")[uiLanguage])
+        }
+        fun updateAudioControls() {
+            audioHeader.text = localized(if (mode == "Reunión") "Entrada y salida" else "Salida de audio")
+            voiceButton.text = if (mode == "Discurso") localized("Voz de salida")+"\n"+voiceDisplay(selectedTarget()) else localized("Voz de salida")
+            previewButton.text = localized("Probar voz")
+            volumeButton.text = localized("Volumen")
+            routeButton.text = if (mode == "Reunión") localized("Dispositivo de reunión") + (meetingAudio.chosenLabel()?.let { "\n"+it } ?: "") else localized("Dispositivo de salida")
+            autoPlayback.text = localized("Reproducir automáticamente")
+            replayButton.text = "🔊 "+localized("Reproducir")
+        }
+        fun withVoiceLanguage(title: String, actionForLanguage: (String) -> Unit) {
+            if (mode == "Discurso") { actionForLanguage(selectedTarget()); return }
+            AlertDialog.Builder(this).setTitle(title).setItems(arrayOf("Español","English")) { _, index ->
+                actionForLanguage(if (index == 0) "es" else "en")
+            }.setNegativeButton(localized("Cancelar"),null).show()
+        }
+        fun selectOutputVoice(language: String) {
+            val choices = voiceOptions(language)
+            if (choices.isEmpty()) {
+                AlertDialog.Builder(this).setTitle(localized("Voz de salida")+" · "+languageName(language))
+                    .setMessage(localized("Voz local no disponible")).setPositiveButton("OK",null).show()
+                return
+            }
+            val labels = listOf(localized("Automática")) + choices.mapIndexed { index,id ->
+                speech.voiceLabel(id,index+1,listOf("es","en","qu","nah","ht")[uiLanguage])
+            }
+            val chosen = selectedVoices[language]
+            val checked = if (chosen == null) 0 else (choices.indexOf(chosen)+1).coerceAtLeast(0)
+            AlertDialog.Builder(this).setTitle(localized("Voz de salida")+" · "+languageName(language))
+                .setSingleChoiceItems(labels.toTypedArray(), checked) { dialog,index ->
+                    if (index == 0) selectedVoices.remove(language) else selectedVoices[language] = choices[index-1]
+                    dialog.dismiss(); updateAudioControls()
+                }.setNegativeButton(localized("Cancelar"),null).show()
+        }
+        fun speakOutput(language: String, message: String, preview: Boolean = false) {
+            val options = voiceOptions(language)
+            val chosen = selectedVoices[language]?.takeIf { it in options } ?: options.firstOrNull()
+            if (chosen == null || !speech.selectVoice(chosen)) { showStatus("Voz local no disponible"); return }
+            val playbackSession = sessionId
+            val previousStatus = statusKey
+            speech.setCommunicationOutput(mode == "Reunión" && active)
+            val result = speech.speak(message, {
+                if (sessionId == playbackSession) { playbackActive = true; showStatus("Reproduciendo") }
+            }, { ok ->
+                if (sessionId == playbackSession) {
+                    playbackActive = false
+                    if (!ok) showStatus("Voz local no disponible")
+                    else showStatus(if (preview) previousStatus else "Traducción lista")
+                }
+            })
+            if (result == android.speech.tts.TextToSpeech.ERROR) showStatus("Voz local no disponible")
+        }
+        voiceButton.setOnClickListener { tapFeedback(voiceButton); withVoiceLanguage(localized("Voz de salida"),::selectOutputVoice) }
+        previewButton.setOnClickListener {
+            tapFeedback(previewButton)
+            withVoiceLanguage(localized("Probar voz")) { lang ->
+                speakOutput(lang,if (lang == "es") "Hola. Esta es una prueba de voz de DeltaX." else "Hello. This is a DeltaX voice test.",true)
+            }
+        }
+        replayButton.setOnClickListener { lastSpoken?.let { (lang,phrase) -> speakOutput(lang,phrase,true) } }
+        routeButton.setOnClickListener {
+            tapFeedback(routeButton)
+            if (mode == "Reunión") {
+                val devices = meetingAudio.devices()
+                if (devices.isEmpty()) AlertDialog.Builder(this).setTitle(localized("Dispositivo de reunión"))
+                    .setMessage(localized("No hay un dispositivo disponible")).setPositiveButton("OK",null).show()
+                else AlertDialog.Builder(this).setTitle(localized("Dispositivo de reunión"))
+                    .setSingleChoiceItems(devices.map { it.label }.toTypedArray(), devices.indexOfFirst { it.id == meetingAudio.selectedId }) { dialog,index ->
+                        if (!meetingAudio.select(devices[index].id)) showStatus("No hay un dispositivo disponible")
+                        dialog.dismiss(); updateAudioControls()
+                    }.setNegativeButton(localized("Cancelar"),null).show()
+            } else {
+                val shown = if (Build.VERSION.SDK_INT >= 34) runCatching { MediaRouter2.getInstance(this).showSystemOutputSwitcher() }.getOrDefault(false) else false
+                if (!shown) runCatching { startActivity(android.content.Intent(android.provider.Settings.ACTION_SOUND_SETTINGS)) }
+            }
+        }
+        volumeButton.setOnClickListener {
+            tapFeedback(volumeButton)
+            audioManager.adjustStreamVolume(if (mode == "Reunión" && active) AudioManager.STREAM_VOICE_CALL else AudioManager.STREAM_MUSIC, AudioManager.ADJUST_SAME, AudioManager.FLAG_SHOW_UI)
+        }
         fun updateAction() {
             val busy = requested || active
-            action.text = localized(if (busy) "Detener" else "Iniciar")
+            val key = if (busy) "Detener" else when(mode) { "Conversación" -> "Iniciar conversación"; "Reunión" -> "Iniciar reunión"; else -> "Iniciar discurso" }
+            action.text = localized(key)
             action.contentDescription = action.text
             action.background = if (busy) ripple("#F0F3E9","#314D34",12,true) else ripple("#243A2D","#45614B",12)
             action.setTextColor(color(if (busy) "#243A2D" else "#FFFFFF"))
-            direction.isEnabled = !busy
+            direction.isEnabled = !busy; voiceButton.isEnabled = !busy; previewButton.isEnabled = !busy; routeButton.isEnabled = !busy
+            voiceButton.alpha = if (busy) 0.6f else 1f; previewButton.alpha = voiceButton.alpha; routeButton.alpha = voiceButton.alpha
         }
         fun refreshMode() {
             modeButtons.forEachIndexed { index, btn ->
                 btn.text = localized(modeNames[index])
                 modeStyle(btn, mode == modeNames[index])
             }
-            modeHint.text = localized(modeDescriptions[modeNames.indexOf(mode)])
+            val old = direction.selectedItemPosition.coerceIn(0,1)
+            val arrow = if (mode == "Discurso") "→" else "↔"
+            direction.adapter = adapter(pairs.map { (a,b) -> "${languageNames[a]} $arrow ${languageNames[b]}" })
+            direction.setSelection(old)
+            val directionKey = if (mode == "Discurso") "Traducir" else "Idioma inicial"
+            directionLabel.text = localized(directionKey); direction.contentDescription = localized(directionKey)
+            val screen = when(mode) { "Conversación" -> conversationScroll; "Reunión" -> meetingLayout; else -> speechLayout }
+            if (resultsHost.getChildAt(0) !== screen) {
+                resultsHost.removeAllViews()
+                resultsHost.addView(screen,FrameLayout.LayoutParams(-1,-1))
+            }
+            if (!conversationHasMessages) {
+                conversationLog.removeAllViews()
+                conversationLog.addView(conversationBubble("es",localized("Esperando voz…")).first,LinearLayout.LayoutParams(-1,-2).apply { bottomMargin = dp(12) })
+                conversationLog.addView(conversationBubble("en",localized("Esperando voz…")).first,LinearLayout.LayoutParams(-1,-2))
+            }
+            meetingTitle.text = localized("Intervenciones"); timeHeading.text = localized("Hora"); meetingTextHeading.text = localized("Original / Traducción")
+            meetingWait.text = localized("Esperando intervenciones…")
+            updateAudioControls(); updateAction()
         }
         fun stopSession() {
-            requested = false; sessionId++; active = false
+            requested = false; sessionId++; active = false; playbackActive = false
             speech.stop(); meetingAudio.stop()
             showStatus("Detenido")
             updateAction()
@@ -347,10 +620,11 @@ class MainActivity : Activity() {
         direction.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
             override fun onItemSelected(p: android.widget.AdapterView<*>?, v: View?, position: Int, id: Long) {
                 if (active || requested) stopSession()
+                updateAudioControls()
             }
             override fun onNothingSelected(p: android.widget.AdapterView<*>?) {}
         }
-        speech.initializeVoice { ok -> runOnUiThread { if (!ok && active) showStatus("Voz local no disponible") } }
+        speech.initializeVoice { ok -> runOnUiThread { updateAudioControls(); if (!ok && active) showStatus("Voz local no disponible") } }
         var preparing = false
         fun prepareModels() {
             if (preparing) return
@@ -379,26 +653,20 @@ class MainActivity : Activity() {
             try {
                 if (mode == "Reunión" && !meetingAudio.start()) { showStatus("Conecta un dispositivo de audio para reunión"); return@setOnClickListener }
                 active = true
+                speech.setCommunicationOutput(mode == "Reunión")
                 updateAction()
                 val currentSession = ++sessionId
                 showStatus("Preparando modelos locales")
                 speech.listen(source, mode != "Discurso", { original, detected ->
                     if (active && currentSession == sessionId) {
-                        if (!hasOriginal) { originalTranscript.text = ""; originalTranscript.setTextColor(color("#23372A")); hasOriginal = true }
-                        originalTranscript.append(original + "\n\n")
-                        originalScroll.post { originalScroll.fullScroll(View.FOCUS_DOWN) }
-                        showStatus("Traduciendo")
                         val target = if (mode != "Discurso") (if (detected == "es") "en" else "es") else (if (source == "es") "en" else "es")
+                        val writeTranslation = appendOriginal(original, detected, target)
+                        showStatus("Traduciendo")
                         val deliver: (String) -> Unit = { translated ->
                             if (active && currentSession == sessionId) {
-                                if (!hasTranslation) { translatedTranscript.text = ""; translatedTranscript.setTextColor(color("#23372A")); hasTranslation = true }
-                                translatedTranscript.append(translated + "\n\n")
-                                translatedScroll.post { translatedScroll.fullScroll(View.FOCUS_DOWN) }
+                                writeTranslation(translated)
                                 showStatus("Traducción lista")
-                                val voice = speech.voices(target).firstOrNull()
-                                if (voice != null && speech.selectVoice(voice)) {
-                                    if (speech.speak(translated) == android.speech.tts.TextToSpeech.ERROR) showStatus("Voz local no disponible")
-                                } else showStatus("Voz local no disponible")
+                                if (autoPlayback.isChecked) speakOutput(target,translated)
                             }
                         }
                         if (detected == target) deliver(original) else translation.translate(original,detected,deliver,{ if (active && currentSession == sessionId) showStatus("Error modelos",": "+it.message) })
@@ -408,7 +676,7 @@ class MainActivity : Activity() {
                         active = false; meetingAudio.stop(); updateAction()
                         showStatus("Reconocimiento",": "+recognitionMessage(code)+". "+localized("Pulsa Iniciar para reintentar."))
                     }
-                }, { if (active && currentSession == sessionId) showStatus("Escuchando") })
+                }, { if (active && currentSession == sessionId && !playbackActive) showStatus("Escuchando") })
             } catch (e: Exception) {
                 active = false; meetingAudio.stop(); speech.stop(); updateAction()
                 showStatus("Reconocimiento",": "+(e.message ?: ""))

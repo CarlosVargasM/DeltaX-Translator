@@ -11,17 +11,44 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import android.media.AudioAttributes
+import android.os.Handler
+import android.os.Looper
+import java.util.concurrent.ConcurrentHashMap
 import java.util.Locale
 
 class LocalSpeech(private val context: Context) {
     private var recognizer: SpeechRecognizer? = null
     private var tts: TextToSpeech? = null
     private var running = false
+    private val playbackHandler = Handler(Looper.getMainLooper())
+    private data class Playback(val started: () -> Unit, val finished: (Boolean) -> Unit)
+    private val playbackCallbacks = ConcurrentHashMap<String,Playback>()
     fun initializeVoice(ready: (Boolean) -> Unit) {
-        tts = TextToSpeech(context) { status -> ready(status == TextToSpeech.SUCCESS) }
+        tts = TextToSpeech(context) { status ->
+            playbackHandler.post {
+                val ok = status == TextToSpeech.SUCCESS
+                if (ok) {
+                    tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                        override fun onStart(utteranceId: String) { playbackHandler.post { playbackCallbacks[utteranceId]?.started?.invoke() } }
+                        override fun onDone(utteranceId: String) { playbackHandler.post { playbackCallbacks.remove(utteranceId)?.finished?.invoke(true) } }
+                        override fun onError(utteranceId: String) { playbackHandler.post { playbackCallbacks.remove(utteranceId)?.finished?.invoke(false) } }
+                        override fun onError(utteranceId: String, errorCode: Int) { onError(utteranceId) }
+                    })
+                    setCommunicationOutput(false)
+                }
+                ready(ok)
+            }
+        }
+    }
+    fun setCommunicationOutput(communication: Boolean) {
+        tts?.setAudioAttributes(AudioAttributes.Builder()
+            .setUsage(if (communication) AudioAttributes.USAGE_VOICE_COMMUNICATION else AudioAttributes.USAGE_MEDIA)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
     }
     fun voices(language: String): List<String> =
-        tts?.voices?.filter { !it.isNetworkConnectionRequired && it.locale.language == language }
+        tts?.voices?.filter { !it.isNetworkConnectionRequired && it.locale.language == language && it.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) != true }
             ?.map { it.name }?.sorted() ?: emptyList()
     fun voiceLabel(name: String, index: Int, uiTag: String): String {
         val voice = tts?.voices?.firstOrNull { it.name == name }
@@ -33,7 +60,14 @@ class LocalSpeech(private val context: Context) {
         val voice = engine.voices?.firstOrNull { it.name == name && !it.isNetworkConnectionRequired } ?: return false
         return engine.setVoice(voice) == TextToSpeech.SUCCESS
     }
-    fun speak(text: String): Int = tts?.speak(text, TextToSpeech.QUEUE_ADD, null, java.util.UUID.randomUUID().toString()) ?: TextToSpeech.ERROR
+    fun speak(text: String, started: () -> Unit = {}, finished: (Boolean) -> Unit = {}): Int {
+        val engine = tts ?: return TextToSpeech.ERROR
+        val id = java.util.UUID.randomUUID().toString()
+        playbackCallbacks[id] = Playback(started,finished)
+        val result = engine.speak(text, TextToSpeech.QUEUE_ADD, null, id)
+        if (result == TextToSpeech.ERROR) playbackCallbacks.remove(id)
+        return result
+    }
     fun listen(language: String, bilingual: Boolean, result: (String, String) -> Unit, error: (Int) -> Unit, ready: () -> Unit) {
         stop()
         if (Build.VERSION.SDK_INT < 31 || !SpeechRecognizer.isOnDeviceRecognitionAvailable(context)) { error(SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE); return }
@@ -138,6 +172,6 @@ class LocalSpeech(private val context: Context) {
             prepare(0)
         } else startRecognition()
     }
-    fun stop() { running = false; recognizer?.cancel(); recognizer?.destroy(); recognizer = null; tts?.stop() }
+    fun stop() { running = false; recognizer?.cancel(); recognizer?.destroy(); recognizer = null; playbackCallbacks.clear(); tts?.stop() }
     fun close() { stop(); tts?.shutdown(); tts = null }
 }
