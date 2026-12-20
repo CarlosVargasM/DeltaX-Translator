@@ -10,3 +10,4 @@ qwen-tts
 torch>=2.6
 sentencepiece
 sacremoses
+rvc-python
