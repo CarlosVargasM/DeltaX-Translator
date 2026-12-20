@@ -1,0 +1,65 @@
+name: RVC private Drive voice test
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/rvc-drive-test.yml'
+permissions:
+  contents: read
+jobs:
+  voice:
+    runs-on: windows-latest
+    env:
+      DRIVE_SERVICE_ACCOUNT: ${{ secrets.DELTAX_DRIVE_SERVICE_ACCOUNT }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - name: Download private model
+        shell: pwsh
+        run: |
+          if (-not $env:DRIVE_SERVICE_ACCOUNT) { throw "Missing DELTAX_DRIVE_SERVICE_ACCOUNT secret" }
+          python -m pip install google-auth requests
+          @'
+          import os, json, zipfile
+          from pathlib import Path
+          from google.oauth2 import service_account
+          from google.auth.transport.requests import AuthorizedSession
+          credentials = service_account.Credentials.from_service_account_info(json.loads(os.environ["DRIVE_SERVICE_ACCOUNT"]), scopes=["https://www.googleapis.com/auth/drive.readonly"])
+          session = AuthorizedSession(credentials)
+          response = session.get("https://www.googleapis.com/drive/v3/files/1gDoJi26AvQjtnLhIpysKGoxKJtg0MUk7", params={"alt":"media"}, stream=True)
+          response.raise_for_status()
+          with open("voice.zip","wb") as f:
+              for chunk in response.iter_content(1048576): f.write(chunk)
+          Path("voices").mkdir(exist_ok=True)
+          with zipfile.ZipFile("voice.zip") as z:
+              for ext in ("pth","index"):
+                  matches = [n for n in z.namelist() if n.lower().endswith("."+ext)]
+                  if len(matches)!=1: raise ValueError("Expected exactly one "+ext)
+                  Path("voices/sean_connery."+ext).write_bytes(z.read(matches[0]))
+          '@ | python -
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Install RVC
+        run: |
+          python -m pip install pip==24.0
+          python -m pip install -r translator/requirements.txt
+      - name: Generate requested audio
+        shell: pwsh
+        run: |
+          @'
+          import sys
+          sys.path.insert(0,"translator")
+          import soundfile as sf
+          from selected_voice import SelectedVoice
+          voice = SelectedVoice()
+          voice.select("Sean Connery")
+          wave, rate = voice.synthesize("We make the invisible visible.", "en")
+          assert len(wave)>0
+          sf.write("voice-test.wav",wave,rate)
+          '@ | python -
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: voice-test
+          path: voice-test.wav
