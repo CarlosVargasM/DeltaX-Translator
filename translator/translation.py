@@ -14,8 +14,13 @@ class Translation:
     def translate(self, text, source, target=None):
         source = source.lower().split("-")[0]
         target = target or ("en" if source == "es" else "es")
-        if source not in ("es", "en") or target not in ("es", "en"):
-            raise ValueError("Supported languages: es, en")
+        target = target.lower().split("-")[0]
+        supported = ("es", "en", "qu", "ht")
+        if source not in supported or target not in supported:
+            raise ValueError("No validated translation model for requested language")
+        if source != target and text.strip() and (source in ("qu", "ht") or target in ("qu", "ht")):
+            with self.lock:
+                return self._translate_nllb(text, source, target)
         if not text.strip() or source == target:
             return text
         with self.lock:
@@ -39,6 +44,22 @@ class Translation:
                     output = engine.generate(**inputs)
                 return tokenizer.decode(output[0], skip_special_tokens=True)
             return self._translate_argos(text, source, target)
+
+    def _translate_nllb(self, text, source, target):
+        from transformers import AutoTokenizer, AutoModelForSeq2SeqLM
+        import torch
+        codes = {"es": "spa_Latn", "en": "eng_Latn", "qu": "quy_Latn", "ht": "hat_Latn"}
+        key = ("nllb", source)
+        name = "facebook/nllb-200-distilled-600M"
+        if key not in self.models:
+            tokenizer = AutoTokenizer.from_pretrained(name, src_lang=codes[source])
+            engine = AutoModelForSeq2SeqLM.from_pretrained(name).to(self.device).eval()
+            self.models[key] = (tokenizer, engine)
+        tokenizer, engine = self.models[key]
+        inputs = tokenizer(text, return_tensors="pt", truncation=True, max_length=512).to(self.device)
+        with torch.inference_mode():
+            output = engine.generate(**inputs, forced_bos_token_id=tokenizer.convert_tokens_to_ids(codes[target]), max_new_tokens=512)
+        return tokenizer.decode(output[0], skip_special_tokens=True)
 
     def _translate_argos(self, text, source, target):
         from argostranslate import translate
