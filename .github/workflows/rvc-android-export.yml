@@ -213,3 +213,10 @@ jobs:
           print("APK contains all four models:",apk.stat().st_size)
           '@ | python -
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Upload APK only to private repository
+        if: github.event.repository.private == true
+        uses: actions/upload-artifact@v4
+        with:
+          name: DeltaX-Translator-Android-RVC
+          path: android/app/build/outputs/apk/debug/*.apk
+          retention-days: 7
