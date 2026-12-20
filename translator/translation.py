@@ -2,6 +2,7 @@
 from threading import RLock
 from argostranslate import package
 import ctranslate2
+from pickle import UnpicklingError
 from pathlib import Path
 
 class Translation:
@@ -34,7 +35,7 @@ class Translation:
                         tokenizer = MarianTokenizer.from_pretrained(name)
                         engine = MarianMTModel.from_pretrained(name).to(self.device).eval()
                         self.models[pair] = (tokenizer, engine)
-                    except (OSError, ValueError) as exc:
+                    except (OSError, ValueError, UnpicklingError) as exc:
                         import logging
                         logging.warning('Marian model load failed for %s: %s; trying Argos', pair, exc)
                         return self._translate_argos(text, source, target)
