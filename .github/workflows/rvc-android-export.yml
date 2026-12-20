@@ -126,7 +126,8 @@ jobs:
                   super().__init__()
                   self.model = model
               def forward(self, audio):
-                  return self.model.extract_features(source=audio, padding_mask=torch.zeros_like(audio,dtype=torch.bool), output_layer=12)[0]
+                  return self.model.extract_features(source=audio, padding_mask=None, output_layer=12)[0]
+          models[0].encoder.required_seq_len_multiple = 1
           model = Features(models[0].float().eval()).eval()
           audio = torch.randn(1,16000)*0.01
           torch.onnx.export(model,(audio,),"hubert.onnx",opset_version=17,input_names=["audio"],output_names=["features"],dynamic_axes={"audio":{1:"samples"},"features":{1:"frames"}},dynamo=False)
@@ -139,6 +140,7 @@ jobs:
           '@ | python -
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Validate existing RMVPE ONNX
+        if: always()
         shell: pwsh
         run: |
           @'
