@@ -22,6 +22,10 @@ class LocalSpeech(private val context: Context) {
     private var recognizer: SpeechRecognizer? = null
     private var tts: TextToSpeech? = null
     private var running = false
+    private val nativeVoice by lazy { NativeVoiceModels(context) }
+    private val voiceWorker = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private var useRvc = false
+    private val synthesisFiles = ConcurrentHashMap<String,java.io.File>()
     private val playbackHandler = Handler(Looper.getMainLooper())
     private data class Playback(val started: () -> Unit, val finished: (Boolean) -> Unit)
     private val playbackCallbacks = ConcurrentHashMap<String,Playback>()
@@ -31,9 +35,24 @@ class LocalSpeech(private val context: Context) {
                 val ok = status == TextToSpeech.SUCCESS
                 if (ok) {
                     tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                        override fun onStart(utteranceId: String) { playbackHandler.post { playbackCallbacks[utteranceId]?.started?.invoke() } }
-                        override fun onDone(utteranceId: String) { playbackHandler.post { playbackCallbacks.remove(utteranceId)?.finished?.invoke(true) } }
-                        override fun onError(utteranceId: String) { playbackHandler.post { playbackCallbacks.remove(utteranceId)?.finished?.invoke(false) } }
+                        override fun onStart(utteranceId: String) { if (!synthesisFiles.containsKey(utteranceId)) playbackHandler.post { playbackCallbacks[utteranceId]?.started?.invoke() } }
+                        override fun onDone(utteranceId: String) {
+                            val file = synthesisFiles.remove(utteranceId)
+                            if (file == null) playbackHandler.post { playbackCallbacks.remove(utteranceId)?.finished?.invoke(true) }
+                            else voiceWorker.execute {
+                                val ok = try {
+                                    val audio = nativeVoice.convert(RvcAudio.read16k(file))
+                                    playbackHandler.post { playbackCallbacks[utteranceId]?.started?.invoke() }
+                                    RvcAudio.play40k(audio)
+                                    true
+                                } catch (e: Exception) {
+                                    android.util.Log.e("DeltaX-RVC","Conversion failed",e)
+                                    false
+                                } finally { file.delete() }
+                                playbackHandler.post { playbackCallbacks.remove(utteranceId)?.finished?.invoke(ok) }
+                            }
+                        }
+                        override fun onError(utteranceId: String) { synthesisFiles.remove(utteranceId)?.delete(); playbackHandler.post { playbackCallbacks.remove(utteranceId)?.finished?.invoke(false) } }
                         override fun onError(utteranceId: String, errorCode: Int) { onError(utteranceId) }
                     })
                     setCommunicationOutput(false)
@@ -49,14 +68,21 @@ class LocalSpeech(private val context: Context) {
     }
     fun voices(language: String): List<String> =
         tts?.voices?.filter { !it.isNetworkConnectionRequired && it.locale.language == language && it.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) != true }
-            ?.map { it.name }?.sorted() ?: emptyList()
+            ?.map { it.name }?.sorted()?.let { if (language == "en" && nativeVoice.missingModels().isEmpty() && java.io.File(context.filesDir,"rvc/sean_connery_vectors.bin").isFile && it.isNotEmpty()) listOf("Sean Connery") + it else it } ?: emptyList()
     fun voiceLabel(name: String, index: Int, uiTag: String): String {
+        if (name == "Sean Connery") return name
         val voice = tts?.voices?.firstOrNull { it.name == name }
         val locale = Locale.forLanguageTag(uiTag)
         return (voice?.locale?.getDisplayName(locale) ?: name) + " · " + index
     }
     fun selectVoice(name: String): Boolean {
         val engine = tts ?: return false
+        useRvc = false
+        if (name == "Sean Connery") {
+            val base = engine.voices?.firstOrNull { it.locale.language == "en" && !it.isNetworkConnectionRequired && it.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) != true } ?: return false
+            useRvc = engine.setVoice(base) == TextToSpeech.SUCCESS
+            return useRvc
+        }
         val voice = engine.voices?.firstOrNull { it.name == name && !it.isNetworkConnectionRequired } ?: return false
         return engine.setVoice(voice) == TextToSpeech.SUCCESS
     }
@@ -64,8 +90,12 @@ class LocalSpeech(private val context: Context) {
         val engine = tts ?: return TextToSpeech.ERROR
         val id = java.util.UUID.randomUUID().toString()
         playbackCallbacks[id] = Playback(started,finished)
-        val result = engine.speak(text, TextToSpeech.QUEUE_ADD, null, id)
-        if (result == TextToSpeech.ERROR) playbackCallbacks.remove(id)
+        val result = if (useRvc) {
+            val file = java.io.File(context.cacheDir,"rvc-$id.wav")
+            synthesisFiles[id] = file
+            engine.synthesizeToFile(text, Bundle(), file, id)
+        } else engine.speak(text, TextToSpeech.QUEUE_ADD, null, id)
+        if (result == TextToSpeech.ERROR) { playbackCallbacks.remove(id); synthesisFiles.remove(id)?.delete() }
         return result
     }
     fun listen(language: String, bilingual: Boolean, result: (String, String) -> Unit, error: (Int) -> Unit, ready: () -> Unit) {
