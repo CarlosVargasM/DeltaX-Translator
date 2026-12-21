@@ -7,13 +7,15 @@ import android.view.View
 class RestartScreen(context: Context, private val onAction: (String, RestartSession) -> Unit) : ScrollView(context) {
     private val panel = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(24,24,24,24) }
     private val modes = Spinner(context)
+    private val discourseOptions = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+    private val discourseType = Spinner(context)
     private val source = Spinner(context)
     private val target = Spinner(context)
     private val original = EditText(context).apply { hint = "Texto original o discurso preparado"; minLines = 5; gravity = android.view.Gravity.TOP }
     private val translated = TextView(context).apply { text = "Traducción"; setTextIsSelectable(true); minLines = 4 }
     private val status = TextView(context).apply { text = "Listo" }
     private var session = RestartSession()
-    private val modeLabels = listOf("Escritura","Conversación","Discurso en vivo","Discurso: Presentar texto","Reunión")
+    private val modeLabels = listOf("Escritura","Conversación","Discurso","Reunión")
     private val languageLabels = listOf("Español","Inglés","Quechua","Náhuatl","Criollo haitiano")
     init {
         addView(panel)
@@ -23,6 +25,14 @@ class RestartScreen(context: Context, private val onAction: (String, RestartSess
             panel.addView(spinner)
         }
         configure(modes,modeLabels)
+        discourseType.adapter = ArrayAdapter(context, android.R.layout.simple_spinner_dropdown_item, listOf("En vivo","Escribir o pegar texto"))
+        discourseOptions.addView(discourseType)
+        discourseOptions.addView(Button(context).apply { text = "Subir texto"; setOnClickListener { discourseType.setSelection(1); onAction("upload", session.copy(mode=RestartMode.PREPARED_DISCOURSE)) } })
+        panel.addView(discourseOptions)
+        modes.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) { discourseOptions.visibility = if(position == 2) View.VISIBLE else View.GONE }
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
         configure(source,languageLabels)
         configure(target,languageLabels)
         target.setSelection(1)
@@ -33,13 +43,14 @@ class RestartScreen(context: Context, private val onAction: (String, RestartSess
             panel.addView(Button(context).apply {
                 text = label
                 setOnClickListener {
-                    val selected = session.copy(mode=RestartMode.values()[modes.selectedItemPosition],source=RestartLanguage.values()[source.selectedItemPosition],target=RestartLanguage.values()[target.selectedItemPosition],original=original.text.toString())
+                    val selected = session.copy(mode=when(modes.selectedItemPosition) { 0 -> RestartMode.WRITING; 1 -> RestartMode.CONVERSATION; 2 -> if(discourseType.selectedItemPosition == 0) RestartMode.LIVE_DISCOURSE else RestartMode.PREPARED_DISCOURSE; else -> RestartMode.MEETING },source=RestartLanguage.values()[source.selectedItemPosition],target=RestartLanguage.values()[target.selectedItemPosition],original=original.text.toString())
                     if (action == "start" && !selected.supported) status.text = "Combinación no validada para este modo"
                     else onAction(action,selected)
                 }
             })
         }
     }
+    fun setImportedText(value: String) { modes.setSelection(2); discourseType.setSelection(1); original.setText(value) }
     fun render(value: RestartSession) {
         session = value
         status.text = when(value.phase) {
@@ -53,6 +64,7 @@ class RestartScreen(context: Context, private val onAction: (String, RestartSess
         translated.text = value.translated
         val editable = value.phase == RestartPhase.IDLE || value.phase == RestartPhase.COMPLETE || value.phase == RestartPhase.ERROR
         modes.isEnabled = editable
+        discourseType.isEnabled = editable
         source.isEnabled = editable
         target.isEnabled = editable
         original.isEnabled = editable
