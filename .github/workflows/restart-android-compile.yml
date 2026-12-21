@@ -16,3 +16,19 @@ jobs:
         with:
           gradle-version: '8.9'
       - run: gradle -p android :app:compileDebugKotlin :app:testDebugUnitTest :app:assembleDebug --stacktrace
+      - name: Android emulator smoke test
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          disable-animations: true
+          script: |
+            adb install android/app/build/outputs/apk/debug/app-debug.apk
+            adb shell am start -W -n com.deltax.translator/.RestartActivity
+            sleep 5
+            adb shell pidof com.deltax.translator
+            adb shell uiautomator dump /sdcard/deltax-ui.xml
+            adb pull /sdcard/deltax-ui.xml /tmp/deltax-ui.xml
+            grep -q Escritura /tmp/deltax-ui.xml
+            adb logcat -d -s AndroidRuntime:E > /tmp/deltax-crash.txt
+            if grep -q 'FATAL EXCEPTION' /tmp/deltax-crash.txt; then cat /tmp/deltax-crash.txt; exit 1; fi
