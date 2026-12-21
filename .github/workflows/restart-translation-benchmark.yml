@@ -1,0 +1,45 @@
+name: Restart - translation benchmark
+on:
+  push:
+    paths:
+      - '.github/workflows/restart-translation-benchmark.yml'
+  workflow_dispatch:
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install 'torch==2.6.0' --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install 'transformers==4.48.3' sentencepiece sacremoses
+      - name: Test eight directions independently
+        run: |
+          python - <<'PY' | tee benchmark.txt
+          import time
+          from transformers import AutoTokenizer, AutoModelForSeq2SeqLM
+          codes={'es':'spa_Latn','en':'eng_Latn','qu':'quy_Latn','ht':'hat_Latn','na':'nah_Latn'}
+          samples={'es':'Necesitamos agua.','en':'We need water.','qu':'Yaku munanchik.','ht':'Nou bezwen dlo.','na':'Atl.'}
+          model='facebook/nllb-200-distilled-600M'
+          tok=AutoTokenizer.from_pretrained(model)
+          net=AutoModelForSeq2SeqLM.from_pretrained(model).eval()
+          import torch
+          torch.set_num_threads(2)
+          for a,b in [(a,b) for l in ['en','qu','ht','na'] for a,b in [('es',l),(l,'es')]]:
+              try:
+                  for lang in [a,b]:
+                      if codes[lang] not in tok.get_vocab(): raise ValueError('Unsupported language: '+lang)
+                  tok.src_lang=codes[a]
+                  start=time.monotonic()
+                  with torch.inference_mode():
+                      out=net.generate(**tok(samples[a],return_tensors='pt'),forced_bos_token_id=tok.convert_tokens_to_ids(codes[b]),max_new_tokens=80)
+                  print(a,b,repr(samples[a]),repr(tok.decode(out[0],skip_special_tokens=True)),round(time.monotonic()-start,3),flush=True)
+              except Exception as e: print(a,b,'FAIL',str(e),flush=True)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: restart-translation-benchmark
+          path: benchmark.txt
+          retention-days: 1
