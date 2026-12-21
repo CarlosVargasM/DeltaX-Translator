@@ -23,3 +23,17 @@ for mode in ["Conversación","Discurso","Reunión","Escritura"]:
         assert any(n.get("text")=="Escribir o pegar texto" for n in tree().iter("node"))
     print("PASS mode:",mode)
     current=mode
+
+# Verify unsupported language pair is rejected before any API request.
+tap("Inglés")
+tap("Español")
+def scroll_down():
+    adb("shell","input","swipe","350","850","350","350","400")
+    time.sleep(1)
+try:
+    tap("Iniciar / traducir")
+except StopIteration:
+    scroll_down()
+    tap("Iniciar / traducir")
+assert any("Combinación no validada" in (n.get("text") or "") for n in tree().iter("node")), "Unsupported pair was not rejected"
+print("PASS unsupported pair")
