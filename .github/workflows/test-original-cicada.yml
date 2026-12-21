@@ -1,0 +1,30 @@
+name: Test original Cicada Android
+on:
+  push:
+    paths: ['.github/workflows/test-original-cicada.yml']
+  workflow_dispatch:
+jobs:
+  original:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          git clone --depth 1 https://github.com/wquguru/cicada.git original
+          cd original
+          git rev-parse HEAD
+          cat android/README.md
+          ls -la android
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Build and test unmodified original
+        run: |
+          cd original/android
+          if [ -f gradlew ]; then chmod +x gradlew; ./gradlew assembleDebug testDebugUnitTest; else gradle assembleDebug testDebugUnitTest; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: original-cicada-apk
+          path: original/android/**/build/outputs/apk/debug/*.apk
