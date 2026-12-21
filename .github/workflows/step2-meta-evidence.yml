@@ -1,0 +1,32 @@
+name: Step 2 Meta language and device evidence
+on:
+  push:
+    paths: ['.github/workflows/step2-meta-evidence.yml']
+  workflow_dispatch:
+jobs:
+  meta:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          git clone --depth 1 https://github.com/facebookresearch/seamless_communication.git /tmp/meta
+          cd /tmp/meta
+          git rev-parse HEAD
+          find . -iname '*lang*'
+          grep -RinE 'Haitian|Quechua|Nahuatl|Spanish|English' docs | head -100 || true
+          python - <<'PY'
+          import json,urllib.request
+          u='https://huggingface.co/api/models/facebook/seamless-streaming/tree/main?expand=true'
+          for f in json.load(urllib.request.urlopen(u)):
+              print(f['path'],f.get('size'))
+          PY
+          sed -n '1,150p' src/seamless_communication/cards/vocoder_v2.yaml
+  runtime:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          git clone --depth 1 https://github.com/facebookresearch/seamless_communication.git /tmp/meta
+          cd /tmp/meta
+          grep -RinE 'cuda|float16|device|fairseq2' docs/streaming | head -100 || true
+          find . -iname '*onnx*' -o -iname '*android*'
+          python -m pip index versions fairseq2
+          python -m pip index versions executorch
