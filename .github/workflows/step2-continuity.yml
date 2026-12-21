@@ -1,0 +1,56 @@
+name: Step 2 speech continuity regression
+on:
+  push:
+    paths: ['.github/workflows/step2-continuity.yml']
+  workflow_dispatch:
+jobs:
+  realtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: pip install requests websocket-client
+      - run: |
+          python - <<'PY'
+          import os,requests,websocket,json,base64,time,threading
+          key=os.environ['OPENAI_API_KEY']
+          h={'Authorization':'Bearer '+key}
+          failures=[]
+          for phrase,target in [('Buenos días. Hoy hablaremos sobre la importancia del agua para los agricultores. Necesitamos proteger los árboles y cuidar el suelo. Las familias trabajan juntas para mejorar sus cultivos. Gracias por participar.','en'),('Good morning. Today we will discuss the importance of water for farmers. We need to protect trees and care for the soil. Families work together to improve their crops. Thank you for participating.','es')]:
+              r=requests.post('https://api.openai.com/v1/audio/speech',headers=h,json={'model':'gpt-4o-mini-tts','voice':'onyx','input':phrase,'response_format':'pcm'},timeout=30)
+              r.raise_for_status()
+              pcm=bytes(48000)+r.content+bytes(96000)
+              ws=websocket.create_connection('wss://api.openai.com/v1/realtime/translations?model=gpt-realtime-translate',header=['Authorization: Bearer '+key],timeout=20)
+              try:
+                  ws.send(json.dumps({'type':'session.update','session':{'audio':{'output':{'language':target}}}}))
+                  while True:
+                      e=json.loads(ws.recv())
+                      if e['type']=='error': raise RuntimeError(e)
+                      if e['type']=='session.updated': break
+                  start=time.monotonic()
+                  def send():
+                      for i in range(0,len(pcm),9600):
+                          ws.send(json.dumps({'type':'session.input_audio_buffer.append','audio':base64.b64encode(pcm[i:i+9600]).decode()}))
+                          time.sleep(.2)
+                      ws.send(json.dumps({'type':'session.close'}))
+                  th=threading.Thread(target=send,daemon=True); th.start()
+                  first=None; out=0; transcript=[]
+                  while True:
+                      e=json.loads(ws.recv()); typ=e['type']
+                      if typ=='error': raise RuntimeError(e)
+                      if typ=='session.output_audio.delta':
+                          b=base64.b64decode(e['delta']); out+=len(b)
+                          if first is None and any(b): first=time.monotonic()-start
+                      if typ=='session.output_transcript.delta': transcript.append(e['delta'])
+                      if typ=='session.closed': break
+                  print('RESULT',target,'source_seconds',len(pcm)/48000,'first_nonzero_audio_seconds',first,'total_seconds',time.monotonic()-start,'output_bytes',out,'translation',''.join(transcript),flush=True)
+                  translated=''.join(transcript).lower()
+                  checks= ['good morning','water','farmers','trees','soil','families','crops','thank'] if target=='en' else ['buenos días','agua','agricultores','árboles','suelo','familias','cultivos','gracias']
+                  missing=[word for word in checks if word not in translated]
+                  print('CONTINUITY',target,'missing',missing,flush=True)
+                  assert out and transcript
+                  failures.extend((target,word) for word in missing)
+              finally: ws.close()
+          assert not failures, failures
+          PY
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
