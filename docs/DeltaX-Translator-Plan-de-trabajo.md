@@ -65,7 +65,7 @@
 
 | N.º | Tarea | Android | Windows | Reuniones virtuales |
 |---:|---|---|---|---|
-| 35 | Traducción escrita | Parcial | 0 % | No aplica |
+| 35 | Traducción escrita | Parcial | 0 % | 0 % |
 | 36 | Conversación bidireccional | Parcial | 0 % | 0 % |
 | 37 | Discurso en vivo | Parcial | 0 % | 0 % |
 | 38 | Discurso preparado e importación de texto | Parcial | 0 % | No aplica |
