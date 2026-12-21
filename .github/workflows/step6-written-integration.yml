@@ -1,0 +1,35 @@
+name: Step 6 written integration
+on:
+  push:
+    paths:
+      - 'translator/main.py'
+      - 'translator/approved_text_engine.py'
+      - '.github/workflows/step6-written-integration.yml'
+jobs:
+  integration:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Compile affected files
+        run: python -m py_compile translator/main.py translator/approved_text_engine.py
+      - name: Verify UI engine wiring and request contract
+        shell: bash
+        run: |
+          cd translator
+          python - <<'PY'
+          import ast, io, json
+          from approved_text_engine import ApprovedTextEngine
+          tree = ast.parse(open("main.py",encoding="utf-8").read())
+          fn = next(n for n in ast.walk(tree) if isinstance(n,ast.FunctionDef) and n.name=="translate_written")
+          assert any(isinstance(n,ast.Name) and n.id=="ApprovedTextEngine" for n in ast.walk(fn))
+          def transport(request, timeout):
+              payload=json.loads(request.data)
+              assert payload["model"]=="gpt-4o"
+              assert payload["messages"][1]["content"]=="Hola"
+              return io.BytesIO(json.dumps({"choices":[{"finish_reason":"stop","message":{"content":"Hello"}}]}).encode())
+          assert ApprovedTextEngine("test",transport).translate("Hola","es","en")=="Hello"
+          print("PASS: UI wiring and mocked provider contract")
+          PY
