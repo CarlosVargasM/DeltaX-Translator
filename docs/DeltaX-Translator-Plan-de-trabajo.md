@@ -68,7 +68,7 @@
 | 35 | Traducción escrita | Parcial | 0 % | 0 % |
 | 36 | Conversación bidireccional | Parcial | 0 % | 0 % |
 | 37 | Discurso en vivo | Parcial | 0 % | 0 % |
-| 38 | Discurso preparado e importación de texto | Parcial | 0 % | No aplica |
+| 38 | Discurso preparado e importación de texto | Parcial | 0 % | 0 % |
 | 39 | Traducción de reuniones | Parcial | 0 % | 0 % |
 | 40 | Detección automática del idioma | 0 % | 0 % | 0 % |
 | 41 | Selección manual de idiomas | Parcial | 0 % | 0 % |
