@@ -1,0 +1,36 @@
+name: Step 2 OpenAI audio test
+on:
+  push:
+    paths: ['.github/workflows/step2-openai-audio.yml']
+  workflow_dispatch:
+jobs:
+  audio:
+    runs-on: ubuntu-latest
+    steps:
+      - run: pip install requests
+      - name: Test audio translation and fixed voice
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          python - <<'PY'
+          import os,requests,time
+          h={'Authorization':'Bearer '+os.environ['OPENAI_API_KEY']}
+          base='https://api.openai.com/v1'
+          r=requests.get(base+'/models',headers=h,timeout=30)
+          print('AUTH',r.status_code); r.raise_for_status()
+          print('AUDIO MODELS',[m['id'] for m in r.json()['data'] if any(k in m['id'] for k in ('audio','realtime','tts','transcribe'))])
+          r=requests.post(base+'/audio/speech',headers=h,json={'model':'gpt-4o-mini-tts','voice':'onyx','input':'Necesitamos agua.','response_format':'wav'},timeout=60)
+          print('FIXTURE',r.status_code); r.raise_for_status()
+          source=r.content
+          t=time.monotonic()
+          r=requests.post(base+'/audio/translations',headers=h,files={'file':('source.wav',source,'audio/wav')},data={'model':'whisper-1'},timeout=60)
+          print('TRANSLATION',r.status_code,r.text[:500]); r.raise_for_status()
+          translated=r.json()['text']
+          r=requests.post(base+'/audio/speech',headers=h,json={'model':'gpt-4o-mini-tts','voice':'onyx','input':translated,'response_format':'wav'},timeout=60)
+          print('OUTPUT',r.status_code,'SECONDS',round(time.monotonic()-t,3)); r.raise_for_status()
+          open('translated.wav','wb').write(r.content)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openai-audio-test
+          path: translated.wav
