@@ -1,5 +1,6 @@
 import tkinter as tk
-from tkinter import ttk
+from tkinter import ttk, filedialog
+from approved_text_engine import ApprovedTextEngine
 from threading import Thread
 from application import Application
 from routing import endpoints
@@ -33,7 +34,7 @@ root.option_add("*TCombobox*Listbox.foreground", "#23372A")
 tk.Label(root,image=logo,bg="#FAF9F1").pack(pady=6)
 mode = tk.StringVar(value="Discurso")
 mode_status = tk.StringVar(value="Selecciona un modo")
-for name in ("Discurso", "Conversación", "Reunión"):
+for name in ("Escritura", "Discurso", "Conversación", "Reunión"):
     ttk.Button(root,text=name,command=lambda n=name: (mode.set(n),mode_status.set(dictionary.get(n,n) if ui_language.get()=="EN" else n))).pack(fill="x",padx=24,pady=3)
 ttk.Label(root,textvariable=mode_status).pack()
 devices = endpoints()
@@ -87,6 +88,46 @@ mode.trace_add("write",refresh_mode)
 refresh_mode()
 log = tk.Text(root,height=9,bg="#FAF9F1",fg="#23372A",insertbackground="#23372A",highlightbackground="#3D6942",highlightthickness=1,font=("Segoe UI",12))
 log.pack(fill="both",expand=True)
+writing = ttk.Frame(root)
+writing.pack(fill="x", before=log)
+source_lang = ttk.Combobox(writing, values=["es","en","qu","nah","ht"], state="readonly", width=6)
+source_lang.set("es")
+source_lang.pack(side="left")
+target_lang = ttk.Combobox(writing, values=["es","en","qu","nah","ht"], state="readonly", width=6)
+target_lang.set("en")
+target_lang.pack(side="left")
+original = tk.Text(root, height=5)
+original.pack(fill="x", before=writing)
+def import_text():
+    path = filedialog.askopenfilename(filetypes=[("Texto UTF-8","*.txt")])
+    if path:
+        try:
+            with open(path, encoding="utf-8") as f:
+                value = f.read(8000001)
+            if len(value) > 8000000:
+                raise ValueError("Archivo demasiado grande")
+            original.delete("1.0","end")
+            original.insert("1.0",value)
+        except Exception as exc:
+            report(exc)
+def translate_written():
+    value = original.get("1.0","end-1c")
+    src, dst = source_lang.get(), target_lang.get()
+    translate_button.config(state="disabled")
+    report("Traduciendo")
+    def worker():
+        try:
+            result = ApprovedTextEngine().translate(value,src,dst)
+            root.after(0,lambda: log.insert("end",result+"\n"))
+            report("Traducción completada")
+        except Exception as exc:
+            report(exc)
+        finally:
+            root.after(0,lambda: translate_button.config(state="normal"))
+    Thread(target=worker,daemon=True).start()
+translate_button = ttk.Button(writing,text="Traducir texto",command=translate_written)
+translate_button.pack(side="left")
+ttk.Button(writing,text="Importar TXT",command=import_text).pack(side="left")
 app = None
 def report(text):
     root.after(0,lambda: status.set(dictionary.get(str(text),str(text)) if ui_language.get()=="EN" else str(text)))
@@ -94,6 +135,9 @@ def receive(original,translated):
     root.after(0,lambda: log.insert("end",translated+"\n"))
 def start():
     global app
+    if mode.get() == "Escritura":
+        translate_written()
+        return
     selected_mode = {"Reunión":"meeting","Discurso":"speech","Conversación":"conversation"}[mode.get()]
     target_language = "en" if target.get() == "English" else "es"
     try:
