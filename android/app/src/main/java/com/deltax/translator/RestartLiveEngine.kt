@@ -60,6 +60,12 @@ class RestartLiveEngine(private val credential: () -> String, private val playba
             try {
                 check(rec.state==AudioRecord.STATE_INITIALIZED); rec.startRecording()
                 val b=ByteArray(9600)
+                repeat(5) {
+                    if(active.get()) {
+                        check(ws.send(JSONObject().put("type","session.input_audio_buffer.append").put("audio",Base64.encodeToString(b,Base64.NO_WRAP)).toString()))
+                        Thread.sleep(200)
+                    }
+                }
                 while(active.get()) {
                     val n=rec.read(b,0,b.size)
                     if(n>0 && !paused.get()) check(ws.send(JSONObject().put("type","session.input_audio_buffer.append").put("audio",Base64.encodeToString(b,0,n,Base64.NO_WRAP)).toString()))
