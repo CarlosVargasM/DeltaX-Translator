@@ -38,5 +38,30 @@ jobs:
             adb shell uiautomator dump /sdcard/deltax-ui.xml
             adb pull /sdcard/deltax-ui.xml /tmp/deltax-ui.xml
             grep -q Escritura /tmp/deltax-ui.xml
+            python3 - <<'PY'
+            import subprocess, re, time, xml.etree.ElementTree as ET
+            def adb(*args):
+                return subprocess.check_output(["adb",*args],text=True)
+            def tree():
+                adb("shell","uiautomator","dump","/sdcard/deltax-ui.xml")
+                return ET.fromstring(adb("shell","cat","/sdcard/deltax-ui.xml"))
+            def tap(label):
+                node=next(n for n in tree().iter("node") if n.get("text")==label)
+                a,b,c,d=map(int,re.findall(r"\d+",node.get("bounds")))
+                adb("shell","input","tap",str((a+c)//2),str((b+d)//2))
+                time.sleep(1)
+            current="Escritura"
+            for mode in ["Conversación","Discurso","Reunión","Escritura"]:
+                tap(current)
+                tap(mode)
+                labels=[n.get("text") for n in tree().iter("node")]
+                assert mode in labels, mode
+                if mode=="Discurso":
+                    assert "Subir texto" in labels
+                    tap("En vivo")
+                    tap("Escribir o pegar texto")
+                print("PASS mode:",mode)
+                current=mode
+            PY
             adb logcat -d -s AndroidRuntime:E > /tmp/deltax-crash.txt
             if grep -q 'FATAL EXCEPTION' /tmp/deltax-crash.txt; then cat /tmp/deltax-crash.txt; exit 1; fi
