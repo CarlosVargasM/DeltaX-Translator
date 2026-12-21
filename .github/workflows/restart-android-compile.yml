@@ -33,7 +33,7 @@ jobs:
           arch: x86_64
           disable-animations: true
           emulator-boot-timeout: 600
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -no-snapshot
           script: |
             adb install android/app/build/outputs/apk/debug/app-debug.apk
             adb shell am start -W -n com.deltax.translator/.RestartActivity
@@ -42,6 +42,8 @@ jobs:
             adb shell uiautomator dump /sdcard/deltax-ui.xml
             adb pull /sdcard/deltax-ui.xml /tmp/deltax-ui.xml
             grep -q Escritura /tmp/deltax-ui.xml
+            adb shell media volume --stream 3 --set 10
+            adb shell dumpsys audio | grep -A 12 STREAM_MUSIC || true
             python3 android/tests/restart_ui_smoke.py
             adb logcat -d -s AndroidRuntime:E > /tmp/deltax-crash.txt
             if grep -q 'FATAL EXCEPTION' /tmp/deltax-crash.txt; then cat /tmp/deltax-crash.txt; exit 1; fi
