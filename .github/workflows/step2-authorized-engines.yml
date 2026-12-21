@@ -1,0 +1,52 @@
+name: Step 2 - authorized engines
+on:
+  push:
+    paths:
+      - '.github/workflows/step2-authorized-engines.yml'
+  workflow_dispatch:
+jobs:
+  coverage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install requests
+      - name: Check model availability and published language mappings
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          python - <<'PY' | tee coverage.txt
+          import os,requests
+          url='https://huggingface.co/facebook/seamless-streaming/resolve/main/README.md'
+          r=requests.get(url,timeout=30)
+          print('META MODEL CARD HTTP',r.status_code)
+          if r.ok:
+              for line in r.text.splitlines():
+                  if any(x in line.lower() for x in ['spanish','english','quechua','nahuatl','haitian','quy','hat','nah','spa','eng','license']):
+                      print(line[:500])
+          key=os.getenv('OPENAI_API_KEY')
+          if key:
+              r=requests.get('https://api.openai.com/v1/models',headers={'Authorization':'Bearer '+key},timeout=30)
+              print('OPENAI MODELS HTTP',r.status_code)
+              if r.ok:
+                  print([x['id'] for x in r.json()['data'] if 'realtime' in x['id'] or 'audio' in x['id']])
+          else: print('OPENAI API credential absent')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: step2-coverage
+          path: coverage.txt
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Verify existing Kotlin baseline only
+        run: gradle -p android :app:compileDebugKotlin :app:testDebugUnitTest
