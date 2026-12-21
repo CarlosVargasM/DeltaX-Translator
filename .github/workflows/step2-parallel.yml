@@ -1,0 +1,30 @@
+name: Step 2 parallel diagnostics
+on:
+  push:
+    paths: ['.github/workflows/step2-parallel.yml']
+  workflow_dispatch:
+jobs:
+  meta:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          git clone --depth 1 https://github.com/facebookresearch/seamless_communication.git /tmp/meta
+          cd /tmp/meta
+          grep -inE 'Quechua|Nahuatl|Haitian|Spanish|English|quy|hat|nah' README.md || true
+          find . -iname '*lang*' -o -iname '*streaming*'
+          curl -fsSL https://huggingface.co/api/models/facebook/seamless-streaming | python -c 'import json,sys; d=json.load(sys.stdin); print(d.get("siblings")); print(d.get("cardData"))'
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          cat android/app/build.gradle.kts
+          echo "Android ABI and memory requirements require target-device validation"
+          ls "$ANDROID_HOME/system-images" || true
+  voices:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          git clone --depth 1 https://github.com/facebookresearch/seamless_communication.git /tmp/meta
+          grep -RinE 'speaker_id|spkr_id|speaker.*default' /tmp/meta/src | head -80 || true
+          echo 'No voice selector required; fixed speaker must be validated by inference'
