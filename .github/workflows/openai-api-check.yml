@@ -1,0 +1,30 @@
+name: Verify OpenAI API connection
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/openai-api-check.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verify credentials without generating tokens
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          set +x
+          if [ -z "$OPENAI_API_KEY" ]; then
+            echo "::error::Missing OPENAI_API_KEY repository secret"
+            exit 1
+          fi
+          status=$(curl --silent --show-error --max-time 30 --output /dev/null --write-out '%{http_code}' \
+            -H "Authorization: Bearer $OPENAI_API_KEY" https://api.openai.com/v1/models)
+          echo "OpenAI API HTTP status: $status"
+          if [ "$status" != "200" ]; then
+            echo "::error::OpenAI API authorization check failed"
+            exit 1
+          fi
+          echo "OpenAI API authorization successful"
