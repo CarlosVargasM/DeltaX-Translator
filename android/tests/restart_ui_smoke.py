@@ -14,10 +14,12 @@ for mode in ["Conversación","Discurso","Reunión","Escritura"]:
     tap(current)
     tap(mode)
     labels=[n.get("text") for n in tree().iter("node")]
+    print("UI labels:", labels, flush=True)
     assert mode in labels, mode
     if mode=="Discurso":
         assert "subir texto" in [(x or "").casefold() for x in labels], labels
         tap("En vivo")
         tap("Escribir o pegar texto")
+        assert any(n.get("text")=="Escribir o pegar texto" for n in tree().iter("node"))
     print("PASS mode:",mode)
     current=mode
