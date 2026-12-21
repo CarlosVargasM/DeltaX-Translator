@@ -16,6 +16,10 @@ class RestartActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         screen = RestartScreen(this) { action, session ->
+            if (action == "start" && session.mode in listOf(RestartMode.CONVERSATION,RestartMode.LIVE_DISCOURSE,RestartMode.MEETING) && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO),72)
+                return@RestartScreen
+            }
             if (action in listOf("start","play") && apiKey.isBlank()) {
                 val input = EditText(this).apply { inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD; hint = "Clave API" }
                 AlertDialog.Builder(this).setTitle("OpenAI").setView(input).setPositiveButton("Continuar") { _,_ -> apiKey = input.text.toString().trim(); if(apiKey.isNotBlank()) controller.action(action,session) }.setNegativeButton("Cancelar",null).show()
