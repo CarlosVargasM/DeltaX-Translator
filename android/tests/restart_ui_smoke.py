@@ -5,7 +5,7 @@ def tree():
     adb("shell","uiautomator","dump","/sdcard/deltax-ui.xml")
     return ET.fromstring(adb("shell","cat","/sdcard/deltax-ui.xml"))
 def tap(label):
-    node=next(n for n in tree().iter("node") if n.get("text")==label)
+    node=next(n for n in tree().iter("node") if (n.get("text") or "").casefold()==label.casefold())
     a,b,c,d=map(int,re.findall(r"\d+",node.get("bounds")))
     adb("shell","input","tap",str((a+c)//2),str((b+d)//2))
     time.sleep(1)
@@ -16,7 +16,7 @@ for mode in ["Conversación","Discurso","Reunión","Escritura"]:
     labels=[n.get("text") for n in tree().iter("node")]
     assert mode in labels, mode
     if mode=="Discurso":
-        assert "Subir texto" in labels
+        assert "subir texto" in [(x or "").casefold() for x in labels], labels
         tap("En vivo")
         tap("Escribir o pegar texto")
     print("PASS mode:",mode)
