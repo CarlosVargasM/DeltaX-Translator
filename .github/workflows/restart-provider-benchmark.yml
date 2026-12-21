@@ -13,9 +13,10 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install 'torch==2.6.0' --index-url https://download.pytorch.org/whl/cpu
-      - run: pip install transformers==4.48.3 sentencepiece sacremoses requests
+      - run: pip install transformers==4.48.3 sentencepiece sacremoses requests google-auth
       - name: Compare providers
         env:
+          GOOGLE_DRIVE_CREDENTIALS: ${{ secrets.GOOGLE_DRIVE_CREDENTIALS }}
           GOOGLE_TRANSLATE_API_KEY: ${{ secrets.GOOGLE_TRANSLATE_API_KEY }}
         run: |
           set -o pipefail
@@ -46,13 +47,22 @@ jobs:
                   test('OPUS-MT',a,b,local)
               except Exception as e: print('OPUS-MT',a,b,'ERROR',type(e).__name__,flush=True)
           key=os.getenv('GOOGLE_TRANSLATE_API_KEY')
-          if not key: print('GOOGLE CLOUD BLOCKED: missing API key',flush=True)
+          sess=requests.Session()
+          credential=os.getenv('GOOGLE_DRIVE_CREDENTIALS')
+          if not key and credential:
+              try:
+                  import json
+                  from google.oauth2 import service_account
+                  from google.auth.transport.requests import AuthorizedSession
+                  sess=AuthorizedSession(service_account.Credentials.from_service_account_info(json.loads(credential),scopes=['https://www.googleapis.com/auth/cloud-platform']))
+              except Exception as e:
+                  print('GOOGLE AUTH ERROR',type(e).__name__,flush=True); credential=None
+          if not key and not credential: print('GOOGLE CLOUD BLOCKED: missing usable credentials',flush=True)
           else:
-              sess=requests.Session()
               for a,b in [(a,b) for l in ['en','qu','ht','nah'] for a,b in [('es',l),(l,'es')]]:
                   def google(s):
-                      r=sess.post('https://translation.googleapis.com/language/translate/v2',params={'key':key},json={'q':s,'source':a,'target':b,'format':'text'},timeout=15)
-                      if not r.ok: raise RuntimeError('HTTP '+str(r.status_code))
+                      r=sess.post('https://translation.googleapis.com/language/translate/v2',params={'key':key} if key else {},json={'q':s,'source':a,'target':b,'format':'text'},timeout=15)
+                      if not r.ok: print('GOOGLE HTTP',r.status_code,flush=True); raise RuntimeError('HTTP '+str(r.status_code))
                       return r.json()['data']['translations'][0]['translatedText']
                   test('GOOGLE',a,b,google)
           PY
