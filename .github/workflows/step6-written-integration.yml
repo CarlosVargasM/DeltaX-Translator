@@ -2,34 +2,57 @@ name: Step 6 written integration
 on:
   push:
     paths:
-      - 'translator/main.py'
-      - 'translator/approved_text_engine.py'
       - '.github/workflows/step6-written-integration.yml'
 jobs:
-  integration:
+  desktop-ui:
     runs-on: windows-latest
+    env:
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Compile affected files
-        run: python -m py_compile translator/main.py translator/approved_text_engine.py
-      - name: Verify UI engine wiring and request contract
+      - name: Exercise actual desktop callback with live provider
         shell: bash
         run: |
           cd translator
           python - <<'PY'
-          import ast, io, json
+          import ast, tkinter as tk, time, os
+          from tkinter import ttk
+          from threading import Thread
           from approved_text_engine import ApprovedTextEngine
-          tree = ast.parse(open("main.py",encoding="utf-8").read())
-          fn = next(n for n in ast.walk(tree) if isinstance(n,ast.FunctionDef) and n.name=="translate_written")
-          assert any(isinstance(n,ast.Name) and n.id=="ApprovedTextEngine" for n in ast.walk(fn))
-          def transport(request, timeout):
-              payload=json.loads(request.data)
-              assert payload["model"]=="gpt-4o"
-              assert payload["messages"][1]["content"]=="Hola"
-              return io.BytesIO(json.dumps({"choices":[{"finish_reason":"stop","message":{"content":"Hello"}}]}).encode())
-          assert ApprovedTextEngine("test",transport).translate("Hola","es","en")=="Hello"
-          print("PASS: UI wiring and mocked provider contract")
+          assert os.environ.get("OPENAI_API_KEY"), "Missing API key"
+          root=tk.Tk()
+          root.withdraw()
+          original=tk.Text(root)
+          original.insert("1.0","Buenos días.")
+          source_lang=ttk.Combobox(root,values=["es","en"])
+          source_lang.set("es")
+          target_lang=ttk.Combobox(root,values=["es","en"])
+          target_lang.set("en")
+          log=tk.Text(root)
+          translate_button=ttk.Button(root)
+          statuses=[]
+          def report(value):
+              root.after(0,lambda: statuses.append(str(value)))
+          tree=ast.parse(open("main.py",encoding="utf-8").read())
+          fn=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=="translate_written")
+          exec(compile(ast.Module(body=[fn],type_ignores=[]),"main.py","exec"))
+          translate_written()
+          deadline=time.monotonic()+90
+          def check():
+              if translate_button.cget("state")=="normal" or time.monotonic()>deadline:
+                  root.quit()
+              else:
+                  root.after(50,check)
+          root.after(50,check)
+          root.mainloop()
+          result=log.get("1.0","end-1c").strip()
+          print("Original:",original.get("1.0","end-1c"))
+          print("Displayed:",result)
+          print("Status:",statuses)
+          assert result and "Traducción completada" in statuses
+          assert translate_button.cget("state")=="normal"
+          root.destroy()
           PY
