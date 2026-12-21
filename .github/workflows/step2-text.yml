@@ -1,0 +1,20 @@
+name: Step 2 text translation and approved audio pairs
+on:
+  push:
+    paths: ['.github/workflows/step2-text.yml']
+  workflow_dispatch:
+jobs:
+  text:
+    runs-on: ubuntu-latest
+    steps:
+      - run: pip install requests
+      - run: |
+          python - <<'PY'
+          import requests,os
+          h={'Authorization':'Bearer '+os.environ['OPENAI_API_KEY']}
+          for source,target,phrase in [('Spanish','English','Necesitamos agua.'),('English','Spanish','We need water.'),('Spanish','Southern Quechua','Necesitamos agua.'),('Southern Quechua','Spanish','Yaku munanchik.'),('Spanish','Central Nahuatl','Agua.'),('Central Nahuatl','Spanish','Atl.'),('Spanish','Haitian Creole','Necesitamos agua.'),('Haitian Creole','Spanish','Nou bezwen dlo.')]:
+              r=requests.post('https://api.openai.com/v1/chat/completions',headers=h,json={'model':'gpt-4o-mini','messages':[{'role':'system','content':'Translate from '+source+' to '+target+'. Output only the translation.'},{'role':'user','content':phrase}],'max_tokens':100},timeout=30)
+              print(source,target,phrase,r.status_code,r.json().get('choices',[{'message':{'content':r.text}}])[0]['message']['content'],flush=True)
+          PY
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
