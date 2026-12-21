@@ -1,0 +1,64 @@
+name: Restart - provider latency
+on:
+  push:
+    paths:
+      - '.github/workflows/restart-provider-benchmark.yml'
+  workflow_dispatch:
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install 'torch==2.6.0' --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install transformers==4.48.3 sentencepiece sacremoses requests
+      - name: Compare providers
+        env:
+          GOOGLE_TRANSLATE_API_KEY: ${{ secrets.GOOGLE_TRANSLATE_API_KEY }}
+        run: |
+          set -o pipefail
+          python - <<'PY' | tee providers.txt
+          import os,time,statistics,requests,torch
+          from transformers import AutoTokenizer,AutoModelForSeq2SeqLM
+          torch.set_num_threads(2)
+          samples={'es':['Necesitamos agua.','Buenos días.','¿Dónde está la escuela?'],'en':['We need water.','Good morning.','Where is the school?'],'qu':['Yaku munanchik.'],'ht':['Nou bezwen dlo.'],'nah':['Atl.']}
+          def test(name,a,b,fn):
+              times=[]
+              for s in samples[a]:
+                  for i in range(5):
+                      try:
+                          t=time.perf_counter(); out=fn(s); elapsed=time.perf_counter()-t
+                          times.append(elapsed); print(name,a,b,repr(s),repr(out),round(elapsed,4),flush=True)
+                      except Exception as e:
+                          print(name,a,b,'ERROR',type(e).__name__,flush=True); break
+              if times:
+                  print('STATS',name,a,b,len(times),min(times),statistics.median(times),max(times),sorted(times)[__import__('math').ceil(.95*len(times))-1],flush=True)
+          for a,b in [('es','en'),('en','es')]:
+              try:
+                  t=time.perf_counter()
+                  m='Helsinki-NLP/opus-mt-'+a+'-'+b
+                  tok=AutoTokenizer.from_pretrained(m); net=AutoModelForSeq2SeqLM.from_pretrained(m).eval()
+                  print('LOAD',m,time.perf_counter()-t,flush=True)
+                  def local(s):
+                      with torch.inference_mode(): return tok.decode(net.generate(**tok(s,return_tensors='pt'),max_new_tokens=100)[0],skip_special_tokens=True)
+                  test('OPUS-MT',a,b,local)
+              except Exception as e: print('OPUS-MT',a,b,'ERROR',type(e).__name__,flush=True)
+          key=os.getenv('GOOGLE_TRANSLATE_API_KEY')
+          if not key: print('GOOGLE CLOUD BLOCKED: missing API key',flush=True)
+          else:
+              sess=requests.Session()
+              for a,b in [(a,b) for l in ['en','qu','ht','nah'] for a,b in [('es',l),(l,'es')]]:
+                  def google(s):
+                      r=sess.post('https://translation.googleapis.com/language/translate/v2',params={'key':key},json={'q':s,'source':a,'target':b,'format':'text'},timeout=15)
+                      if not r.ok: raise RuntimeError('HTTP '+str(r.status_code))
+                      return r.json()['data']['translations'][0]['translatedText']
+                  test('GOOGLE',a,b,google)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: provider-latency
+          path: providers.txt
+          retention-days: 1
