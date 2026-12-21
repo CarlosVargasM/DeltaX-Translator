@@ -114,20 +114,20 @@
 | 71 | Reproducción de audio sin conexión | Sin verificar | 0 % | 0 % |
 | 72 | Instalación y disponibilidad local de modelos | 0 % | 0 % | 0 % |
 
-## 9. Funcionalidades exclusivas de reuniones virtuales
+## 9. Funcionalidades de reuniones virtuales
 
 | N.º | Tarea | Android | Windows | Reuniones virtuales |
 |---:|---|---|---|---|
-| 73 | Captura del audio de participantes desde el sistema | No aplica | No aplica | 0 % |
-| 74 | Micrófono virtual y transmisión de voz traducida | No aplica | No aplica | 0 % |
-| 75 | Enrutamiento independiente de canales de audio | No aplica | No aplica | 0 % |
-| 76 | Subtítulos bilingües | No aplica | No aplica | 0 % |
-| 77 | Operación automática sin intervención manual ni bots | No aplica | No aplica | 0 % |
-| 78 | Prevención de realimentación entre canales | No aplica | No aplica | 0 % |
-| 79 | Integración y validación con Zoom | No aplica | No aplica | 0 % |
-| 80 | Integración y validación con Microsoft Teams | No aplica | No aplica | 0 % |
-| 81 | Integración y validación con Google Meet | No aplica | No aplica | 0 % |
-| 82 | Integración y validación con Webex y otras plataformas | No aplica | No aplica | 0 % |
+| 73 | Captura del audio de participantes desde el sistema | 0 % | 0 % | 0 % |
+| 74 | Micrófono virtual y transmisión de voz traducida | 0 % | 0 % | 0 % |
+| 75 | Enrutamiento independiente de canales de audio | 0 % | 0 % | 0 % |
+| 76 | Subtítulos bilingües | 0 % | 0 % | 0 % |
+| 77 | Operación automática sin intervención manual ni bots | 0 % | 0 % | 0 % |
+| 78 | Prevención de realimentación entre canales | 0 % | 0 % | 0 % |
+| 79 | Integración y validación con Zoom | 0 % | 0 % | 0 % |
+| 80 | Integración y validación con Microsoft Teams | 0 % | 0 % | 0 % |
+| 81 | Integración y validación con Google Meet | 0 % | 0 % | 0 % |
+| 82 | Integración y validación con Webex y otras plataformas | 0 % | 0 % | 0 % |
 
 ## 10. Compatibilidad, validación y entrega
 
