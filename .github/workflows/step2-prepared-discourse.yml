@@ -1,0 +1,40 @@
+name: Step 2 prepared discourse
+on:
+  push:
+    paths: ['.github/workflows/step2-prepared-discourse.yml']
+  workflow_dispatch:
+jobs:
+  prepared:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - run: pip install requests
+      - run: |
+          python - <<'PY'
+          import requests,os,time
+          h={'Authorization':'Bearer '+os.environ['OPENAI_API_KEY']}
+          paragraphs=[
+          'Buenos días. Hoy quiero hablar sobre la importancia del agua para las comunidades rurales. Cada familia necesita acceso seguro al agua para vivir y producir alimentos.',
+          'Los agricultores protegen los árboles y el suelo. La conservación de la biodiversidad permite mantener los ecosistemas y mejorar la resiliencia frente al cambio climático.',
+          'La tecnología satelital permite observar los cambios en el territorio. Los datos deben ser verificables y comprensibles para las cooperativas y las instituciones financieras.',
+          'El financiamiento climático debe llegar a los pequeños productores. La transparencia y la colaboración son fundamentales para construir oportunidades duraderas.',
+          'Gracias por participar. Nuestro compromiso es trabajar juntos para proteger el territorio y mejorar las condiciones de vida de las comunidades.']
+          translated=[]
+          for i,p in enumerate(paragraphs):
+              t=time.monotonic()
+              r=requests.post('https://api.openai.com/v1/chat/completions',headers=h,json={'model':'gpt-4o','messages':[{'role':'system','content':'Translate the current paragraph from Spanish to English faithfully. Preserve all details. Output only the current paragraph translation.'},{'role':'user','content':p}],'max_tokens':500},timeout=60)
+              r.raise_for_status()
+              out=r.json()['choices'][0]['message']['content']
+              assert out.strip()
+              translated.append(out)
+              print('PARAGRAPH',i+1,round(time.monotonic()-t,3),out,flush=True)
+          for i,p in enumerate(translated):
+              r=requests.post('https://api.openai.com/v1/audio/speech',headers=h,json={'model':'gpt-4o-mini-tts','voice':'onyx','input':p,'response_format':'pcm'},timeout=60)
+              r.raise_for_status()
+              assert len(r.content)>4800
+              print('AUDIO',i+1,len(r.content)/48000,flush=True)
+          assert len(translated)==len(paragraphs)
+          print('COMPLETE',len(paragraphs),flush=True)
+          PY
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
