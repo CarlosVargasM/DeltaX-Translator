@@ -15,11 +15,11 @@ jobs:
           pip install torch --index-url https://download.pytorch.org/whl/cpu
           pip install 'transformers<5' sentencepiece sacremoses argostranslate
           python - <<'PY'
-          from transformers import MarianMTModel,MarianTokenizer
-          for pair in ['es-en','en-es']:
-              name='Helsinki-NLP/opus-mt-'+pair
-              MarianTokenizer.from_pretrained(name)
-              MarianMTModel.from_pretrained(name)
+          from argostranslate import package
+          package.update_package_index()
+          for src,dst in [('es','en'),('en','es')]:
+              p=next(p for p in package.get_available_packages() if p.from_code==src and p.to_code==dst)
+              package.install_from_path(p.download())
           PY
       - run: |
           HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 PYTHONPATH=translator python - <<'PY'
@@ -28,10 +28,9 @@ jobs:
           def deny(*a,**kw): raise RuntimeError('Network disabled')
           socket.socket.connect=deny
           socket.create_connection=deny
-          engine=Translation()
+          engine=Translation(backend='argos')
           for src,dst,phrase,expected in [('es','en','Buenos días','good morning'),('en','es','Good morning','buenos días')]:
               result=engine.translate(phrase,src,dst)
               assert expected in result.lower(),result
-              assert (src,dst) in engine.models
               print(src,dst,result)
           PY
