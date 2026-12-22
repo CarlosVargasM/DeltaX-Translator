@@ -131,8 +131,13 @@ ttk.Button(writing,text="Importar TXT",command=import_text).pack(side="left")
 app = None
 def report(text):
     root.after(0,lambda: status.set(dictionary.get(str(text),str(text)) if ui_language.get()=="EN" else str(text)))
-def receive(original,translated):
-    root.after(0,lambda: log.insert("end",translated+"\n"))
+def receive(source_text,translated):
+    def display():
+        if source_text:
+            original.insert("end",source_text+"\n")
+        if translated:
+            log.insert("end",translated+"\n")
+    root.after(0,display)
 def start():
     global app
     if mode.get() == "Escritura":
