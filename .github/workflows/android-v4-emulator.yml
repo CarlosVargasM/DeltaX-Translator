@@ -42,5 +42,6 @@ jobs:
         if: always()
         with:
           name: DeltaX-Translator-Android16-interface
+          retention-days: 7
           path: android-ui-captures/
           if-no-files-found: error
