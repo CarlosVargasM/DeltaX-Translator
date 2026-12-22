@@ -1,0 +1,50 @@
+name: Step 7 task 59 nonblocking interface
+on:
+  push:
+    paths: ['.github/workflows/step7-nonblocking-interface.yml']
+  workflow_dispatch:
+jobs:
+  responsiveness:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          python - <<'PY'
+          import ast
+          from pathlib import Path
+          from threading import Thread,Event
+          from queue import Queue
+          from types import SimpleNamespace as S
+          tree=ast.parse(Path('translator/main.py').read_text(encoding='utf8'))
+          fn=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='translate_written')
+          entered=Event(); release=Event(); returned=Event(); finished=Event()
+          callbacks=Queue(); states=[]; results=[]; errors=[]
+          class Engine:
+              def translate(self,*args):
+                  entered.set()
+                  if not release.wait(5): raise RuntimeError('Timeout')
+                  return 'Good morning'
+          def config(**kw):
+              states.append(kw['state'])
+              if kw['state']=='normal': finished.set()
+          env=dict(original=S(get=lambda *a:'Buenos días'),source_lang=S(get=lambda:'es'),target_lang=S(get=lambda:'en'),translate_button=S(config=config),report=lambda x:errors.append(x) if isinstance(x,Exception) else None,written_engine=Engine(),root=S(after=lambda delay,cb:callbacks.put(cb)),log=S(insert=lambda *a:results.append(a[-1])),Thread=Thread)
+          exec(compile(ast.Module(body=[fn],type_ignores=[]),'main.py','exec'),env)
+          def invoke():
+              env['translate_written']()
+              returned.set()
+          caller=Thread(target=invoke,daemon=True); caller.start()
+          try:
+              assert entered.wait(3)
+              assert returned.wait(1),'UI callback blocked by translation'
+              assert states==['disabled']
+              assert not results
+          finally:
+              release.set()
+          while not finished.is_set():
+              callbacks.get(timeout=5)()
+          assert results==['Good morning\n'] and not errors
+          print('PASS written translation callback returns while worker remains blocked; simulated UI')
+          PY
