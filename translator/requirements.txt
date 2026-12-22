@@ -12,3 +12,5 @@ torchaudio==2.6.0
 sentencepiece
 sacremoses
 rvc-python
+
+websockets>=14,<17
