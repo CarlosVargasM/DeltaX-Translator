@@ -141,7 +141,7 @@ def start():
     selected_mode = {"Reunión":"meeting","Discurso":"speech","Conversación":"conversation"}[mode.get()]
     target_language = "en" if target.get() == "English" else "es"
     try:
-        args = (inputs[fields[0].get()],inputs[fields[1].get()] if selected_mode == "meeting" else None,outputs[fields[2].get()] if selected_mode == "meeting" else None,speaker.get())
+        args = (inputs[fields[0].get()],inputs[fields[1].get()] if selected_mode in ("meeting","conversation") else None,outputs[fields[2].get()] if selected_mode in ("meeting","conversation") else None,speaker.get())
         playback = outputs[fields[3].get()]
     except KeyError:
         report("Selecciona los dispositivos de audio")
