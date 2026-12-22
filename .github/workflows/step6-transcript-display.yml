@@ -1,0 +1,32 @@
+name: Step 6 task 42 transcript display
+on:
+  push:
+    paths: ['.github/workflows/step6-transcript-display.yml']
+  workflow_dispatch:
+jobs:
+  display:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          python - <<'PY'
+          import ast
+          from pathlib import Path
+          from types import SimpleNamespace as S
+          tree=ast.parse(Path('translator/main.py').read_text(encoding='utf8'))
+          fn=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='receive')
+          source=[]; target=[]; pending=[]
+          env=dict(original=S(insert=lambda pos,text:source.append(text)),log=S(insert=lambda pos,text:target.append(text)),root=S(after=lambda delay,callback:pending.append(callback)))
+          exec(compile(ast.Module(body=[fn],type_ignores=[]),'main.py','exec'),env)
+          env['receive']('Buenos días','Good morning')
+          assert not source and not target
+          pending.pop(0)()
+          assert source==['Buenos días\n'] and target==['Good morning\n']
+          env['receive']('','Hello')
+          pending.pop(0)()
+          assert source==['Buenos días\n'] and target[-1]=='Hello\n'
+          print('PASS separate source and translated text display')
+          PY
