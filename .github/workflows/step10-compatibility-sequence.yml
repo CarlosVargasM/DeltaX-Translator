@@ -1,0 +1,120 @@
+name: Step 10 tasks 83 84 86 87 89 92
+on:
+  push:
+    paths: ['.github/workflows/step10-compatibility-sequence.yml']
+  workflow_dispatch:
+jobs:
+  android14:
+    name: 83 Android 14 runtime
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - run: gradle -p android :app:assembleDebug
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          script: |
+            adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+            adb shell am start -W -n com.deltax.translator/.RestartActivity
+            adb shell pidof com.deltax.translator
+  android15:
+    name: 84 Android 15 runtime
+    needs: android14
+    if: ${{ always() && !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - run: gradle -p android :app:assembleDebug
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          script: |
+            adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+            adb shell am start -W -n com.deltax.translator/.RestartActivity
+            adb shell pidof com.deltax.translator
+  windows:
+    name: 86 Windows compatibility
+    needs: android15
+    if: ${{ always() && !cancelled() }}
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - run: python -c "import tkinter as t; r=t.Tk(); r.update(); r.destroy(); print('Windows GUI runtime OK')"
+  permissions:
+    name: 87 Manifest permissions audit
+    needs: windows
+    if: ${{ always() && !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python - <<'PY'
+          import xml.etree.ElementTree as E
+          r=E.parse('android/app/src/main/AndroidManifest.xml').getroot()
+          ns='{http://schemas.android.com/apk/res/android}'
+          permissions={p.get(ns+'name') for p in r.findall('uses-permission')}
+          assert {'android.permission.RECORD_AUDIO','android.permission.INTERNET','android.permission.BLUETOOTH_CONNECT'} <= permissions
+          print(sorted(permissions))
+          PY
+  sample:
+    name: 89 Generate local audio sample
+    needs: permissions
+    if: ${{ always() && !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y espeak-ng
+          espeak-ng -v en -w sample-en.wav "We make the invisible visible"
+          espeak-ng -v es -w sample-es.wav "Hacemos visible lo invisible"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: task89-reference-audio
+          path: sample-*.wav
+          retention-days: 7
+  documentation:
+    name: 92 Record technical evidence
+    needs: [android14,android15,windows,permissions,sample]
+    if: ${{ always() && !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          test -s docs/DeltaX-Translator-Plan-de-trabajo.md
+          echo '## Step 10 preliminary checks' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Android 14: ${{ needs.android14.result }}' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Android 15: ${{ needs.android15.result }}' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Windows GUI runtime: ${{ needs.windows.result }}' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Manifest audit: ${{ needs.permissions.result }}' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Reference audio: ${{ needs.sample.result }}' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Physical devices, full Windows application, runtime permissions, selected voices and final user manual remain unverified.' >> "$GITHUB_STEP_SUMMARY"
