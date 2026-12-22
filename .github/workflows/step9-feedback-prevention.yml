@@ -1,0 +1,35 @@
+name: Step 9 task 78 feedback prevention
+on:
+  push:
+    paths: ['.github/workflows/step9-feedback-prevention.yml']
+  workflow_dispatch:
+jobs:
+  isolation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          PYTHONPATH=translator python - <<'PY'
+          import sys,types
+          sys.modules['sounddevice']=types.ModuleType('sounddevice')
+          ws=types.ModuleType('websockets')
+          asyncio_ws=types.ModuleType('websockets.asyncio')
+          client=types.ModuleType('websockets.asyncio.client')
+          client.connect=lambda *a,**k:None
+          sys.modules.update({'websockets':ws,'websockets.asyncio':asyncio_ws,'websockets.asyncio.client':client})
+          from bidirectional_audio import BidirectionalAudio
+          from meeting_setup import meeting_profile
+          for inputs,outputs in [([0,0],[2,3]),([0,1],[2,2])]:
+              try: BidirectionalAudio(inputs,outputs,lambda *a:None,lambda *a:None)
+              except ValueError: pass
+              else: raise AssertionError('Shared channel accepted')
+          def d(i,name,inp,out):
+              return dict(id=i,name=name,host='WASAPI',input=inp,output=out,rate=24000)
+          devices=[d(0,'Mic',1,0),d(1,'Speaker',0,2),d(2,'CABLE-A Input',0,2),d(3,'CABLE-A Output',1,0)]
+          assert meeting_profile(devices) is None
+          devices.extend([d(4,'CABLE-B Input',0,2),d(5,'CABLE-B Output',1,0)])
+          profile=meeting_profile(devices)
+          assert len(set(profile['ids']))==4
+          assert profile['mic']=='CABLE-A Output' and profile['speaker']=='CABLE-B Input'
+          print('Shared endpoints rejected and distinct cable pairs verified; physical feedback not tested')
+          PY
