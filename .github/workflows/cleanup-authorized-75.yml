@@ -1,0 +1,38 @@
+name: Cleanup authorized 75 artifacts
+on:
+  push:
+    paths: ['.github/workflows/cleanup-authorized-75.yml']
+  workflow_dispatch:
+permissions:
+  actions: write
+  contents: read
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - run: |
+          python - <<'PY'
+          import os,subprocess,json
+          repo=os.environ['GITHUB_REPOSITORY']
+          ids=[17389972230,17390241435,17390400013,17389004375,17389459663,17389512900,17390166068,17389033692,17387363108,17387730308,17387317116,17381985089,17373294309,17372807888,17371836731,17365819459,17365098620,17364422392,17364382379,17363364678,17340017281,17339752566,17339383436,17338207014,17338860525,17337269443,17336625126,17330508473,17323802805,17324127587,17324067301,17323923234,17324077259,17323948656,17324202305,17324455368,17323114495,17323822323,17324007551,17323291438,17323650209,17324106544,17324301081,17323359600,17324255198,17304821360,17304672039,17285770914,17323787345,17324330422,17324130871,17322944658,17304687167,17303838603,17284954052,17323882177,17324215839,17323966540,17324055579,17303919979,17304468098,17284687739,17280024076,17280831466,17280504532,17272941177,17270672289,17270178481,17270876183,17271120796,17269512199,17257915638,17256277493,17257885002,17257107624]
+          keep=[17390599474,17391357400,17335444624,17330653718,17337557659,17330796234,17337846092,17330975993,17337652417,17330572976,17284235201,17281865283]
+          allowed={'DeltaX-Translator-Windows','DeltaX-Translator-macOS','DeltaX-Translator-api-33','DeltaX-Translator-api-34','DeltaX-Translator-api-35','DeltaX-Translator-v4'}
+          def get(i):
+              return json.loads(subprocess.check_output(['gh','api',f'repos/{repo}/actions/artifacts/{i}']))
+          assert len(ids)==75 and not set(ids)&set(keep)
+          for i in keep:
+              a=get(i)
+              assert not a['expired'] and a['size_in_bytes']>0 and a['name'] in allowed
+          total=0
+          count=0
+          for i in ids:
+              a=get(i)
+              assert a['name'] in allowed
+              subprocess.check_call(['gh','api','-X','DELETE',f'repos/{repo}/actions/artifacts/{i}'])
+              total+=a['size_in_bytes']
+              count+=1
+              print('DELETED',i,a['name'],a['size_in_bytes'],flush=True)
+          print('TOTAL',count,total)
+          PY
