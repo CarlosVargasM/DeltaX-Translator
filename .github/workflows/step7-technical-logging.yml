@@ -1,0 +1,31 @@
+name: Step 7 task 64 technical logging
+on:
+  push:
+    paths: ['.github/workflows/step7-technical-logging.yml']
+  workflow_dispatch:
+jobs:
+  logging:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - shell: bash
+        run: |
+          PYTHONPATH=translator python - <<'PY'
+          from technical_log import record_error
+          from tempfile import TemporaryDirectory
+          from pathlib import Path
+          with TemporaryDirectory() as d:
+              record_error(RuntimeError('private transcript and synthetic credential'),d)
+              p=Path(d)/'technical.log'
+              s=p.read_text(encoding='utf8')
+              assert 'RuntimeError' in s and 'ERROR' in s
+              assert 'private transcript' not in s and 'synthetic credential' not in s
+              p.write_text('x'*262144,encoding='utf8')
+              record_error(ValueError('private'),d)
+              assert (Path(d)/'technical.log.1').exists()
+              assert 'ValueError' in p.read_text(encoding='utf8')
+          print('PASS local redacted rotating diagnostic log')
+          PY
