@@ -149,7 +149,7 @@ def start():
     if selected_mode in ("conversation", "meeting"):
         try:
             from bidirectional_audio import BidirectionalAudio
-            app = BidirectionalAudio([inputs[fields[0].get()], inputs[fields[1].get()]], [outputs[fields[2].get()], playback], receive, report)
+            app = BidirectionalAudio([inputs[fields[0].get()], inputs[fields[1].get()]], [outputs[fields[2].get()], playback], receive, report, source='es' if target_language == 'en' else 'en', target=target_language)
             app.start()
             start_button.config(state="disabled")
             report("Traducción activa")
