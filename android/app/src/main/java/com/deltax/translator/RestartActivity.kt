@@ -26,7 +26,28 @@ class RestartActivity : Activity() {
             } else controller.action(action,session)
         }
         controller = RestartController(screen,{ apiKey },{ startActivityForResult(RestartDocumentImport.picker(),71) })
-        setContentView(screen)
+        if (savedInstanceState == null) {
+            val welcome = android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.VERTICAL
+                gravity = android.view.Gravity.CENTER
+                setPadding(32,32,32,32)
+                setBackgroundColor(android.graphics.Color.parseColor("#FAF9F1"))
+            }
+            val logo = android.widget.ImageView(this).apply {
+                adjustViewBounds = true
+                contentDescription = "DeltaX"
+                val bytes = assets.open("deltax-logo.jpg.b64").use { android.util.Base64.decode(it.readBytes(), android.util.Base64.DEFAULT) }
+                setImageBitmap(android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.size))
+            }
+            welcome.addView(logo, android.widget.LinearLayout.LayoutParams((240 * resources.displayMetrics.density).toInt(),android.widget.LinearLayout.LayoutParams.WRAP_CONTENT))
+            welcome.addView(android.widget.Button(this).apply {
+                text = "Comenzar"
+                setTextColor(android.graphics.Color.WHITE)
+                backgroundTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.parseColor("#243A2D"))
+                setOnClickListener { setContentView(screen) }
+            })
+            setContentView(welcome)
+        } else setContentView(screen)
         volumeControlStream = android.media.AudioManager.STREAM_MUSIC
     }
     override fun onActivityResult(requestCode: Int,resultCode: Int,data: Intent?) {
