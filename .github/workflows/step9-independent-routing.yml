@@ -1,0 +1,39 @@
+name: Step 9 task 75 independent routing
+on:
+  push:
+    paths: ['.github/workflows/step9-independent-routing.yml']
+  workflow_dispatch:
+jobs:
+  routing:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          pip install numpy scipy
+          PYTHONPATH=translator python - <<'PY'
+          import sys,types,numpy as np
+          from contextlib import contextmanager
+          sd=types.ModuleType('sounddevice')
+          sd.query_devices=lambda device,kind: {'default_samplerate':48000 if device==8 else 24000,'max_output_channels':2}
+          sd.check_input_settings=sd.check_output_settings=lambda **kw:None
+          writes=[]
+          class Stream:
+              def __init__(self,device): self.device=device
+              def write(self,audio): writes.append((self.device,audio.copy()))
+          @contextmanager
+          def stream(device,**kw): yield Stream(device)
+          sd.OutputStream=stream
+          sys.modules['sounddevice']=sd
+          from routing import Routing
+          r=Routing(3,7,8,9)
+          r.send(np.full(2400,0.25,dtype=np.float32),24000)
+          r.receive(np.full(2400,-0.5,dtype=np.float32),24000)
+          assert [d for d,a in writes]==[8,9]
+          assert writes[0][1].shape==(4800,2)
+          assert writes[1][1].shape==(2400,2)
+          assert np.mean(writes[0][1])>0.2 and np.mean(writes[1][1])<-0.4
+          print('PASS independent output payloads and sample rates; simulated devices')
+          PY
