@@ -1,0 +1,39 @@
+name: Clean superseded translator builds
+on:
+  push:
+    paths: ['.github/workflows/cleanup-translator-artifacts.yml']
+  workflow_dispatch:
+permissions:
+  actions: write
+  contents: read
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const repo = context.repo;
+            const names = ['DeltaX-Translator-Windows','DeltaX-Translator-Android','DeltaX-Translator-Android16-interface'];
+            const all = await github.paginate(github.rest.actions.listArtifactsForRepo,{...repo,per_page:100});
+            let bytes=0, count=0;
+            for (const name of names) {
+              const items=all.filter(a=>a.name===name && !a.expired).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at));
+              const good=[];
+              for(const a of items) {
+                const jobs=await github.paginate(github.rest.actions.listJobsForWorkflowRun,{...repo,run_id:a.workflow_run.id,per_page:100});
+                const job=jobs.find(j=>name==='DeltaX-Translator-Windows'?j.name==='windows':name==='DeltaX-Translator-Android'?j.name==='android':j.conclusion==='success');
+                if(job && job.conclusion==='success') good.push(a);
+              }
+              if(good.length<2){core.warning('No two verified builds for '+name);continue;}
+              const keep=new Set(good.slice(0,2).map(a=>a.id));
+              for(const a of good.slice(2)) {
+                if(keep.has(a.id))continue;
+                if(Date.parse(a.created_at)>=Date.parse(good[1].created_at))continue;
+                await github.rest.actions.deleteArtifact({...repo,artifact_id:a.id});
+                bytes+=a.size_in_bytes;count++;
+                core.info('Deleted superseded '+name+' '+a.id+' '+a.size_in_bytes);
+              }
+            }
+            await core.summary.addHeading('Cleanup results').addRaw('Deleted '+count+' artifacts; '+bytes+' bytes. Retained two latest successful builds per type, all other artifact types, and all run logs.').write();
+            core.info('TOTAL '+count+' '+bytes);
