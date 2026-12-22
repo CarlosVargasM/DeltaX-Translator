@@ -98,6 +98,7 @@ target_lang.set("en")
 target_lang.pack(side="left")
 original = tk.Text(root, height=5)
 original.pack(fill="x", before=writing)
+written_engine = ApprovedTextEngine()
 def import_text():
     path = filedialog.askopenfilename(filetypes=[("Texto UTF-8","*.txt")])
     if path:
@@ -106,6 +107,7 @@ def import_text():
                 value = f.read(8000001)
             if len(value) > 8000000:
                 raise ValueError("Archivo demasiado grande")
+            written_engine.reset_context()
             original.delete("1.0","end")
             original.insert("1.0",value)
         except Exception as exc:
@@ -117,7 +119,7 @@ def translate_written():
     report("Traduciendo")
     def worker():
         try:
-            result = ApprovedTextEngine().translate(value,src,dst)
+            result = written_engine.translate(value,src,dst)
             root.after(0,lambda: log.insert("end",result+"\n"))
             report("Traducción completada")
         except Exception as exc:
