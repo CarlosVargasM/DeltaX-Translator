@@ -27,6 +27,8 @@ jobs:
           from math import gcd
           import numpy as np
           from faster_whisper import WhisperModel
+          import sys, types
+          sys.modules['sounddevice']=types.ModuleType('sounddevice')
           from recognition import Recognition
           def deny(*args,**kwargs): raise RuntimeError('Network disabled for offline test')
           socket.socket.connect=deny
