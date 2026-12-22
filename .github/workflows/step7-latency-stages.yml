@@ -1,0 +1,33 @@
+name: Step 7 task 56 latency stages
+on:
+  push:
+    paths: ['.github/workflows/step7-latency-stages.yml']
+  workflow_dispatch:
+jobs:
+  timing:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          PYTHONPATH=translator python - <<'PY'
+          import performance as p
+          from unittest.mock import patch
+          m=p.Metrics()
+          class Engine:
+              def translate(self,*a): return 'hello'
+              def synthesize(self,*a): return [1],24000
+              def send(self,*a): return None
+          e=Engine()
+          with patch.object(p,'perf_counter',side_effect=[0,.02,1,1.03,2,2.04]):
+              assert p.MeasuredTranslation(e,m).translate('hola','es','en')=='hello'
+              assert p.MeasuredVoice(e,m).synthesize('hello','en')==([1],24000)
+              p.MeasuredRouting(e,m).send([1],24000)
+          stats=m.snapshot()
+          for key,expected in [('translation',20),('synthesis',30),('audio_output_including_playback',40)]:
+              assert abs(stats[key]['last_ms']-expected)<.001
+          for _ in range(2000):
+              with m.measure('overhead'): pass
+          assert m.snapshot()['overhead']['count']==1000
+          print(stats)
+          print('Stage timing accounting and bounded history verified; timings above are simulated')
+          PY
