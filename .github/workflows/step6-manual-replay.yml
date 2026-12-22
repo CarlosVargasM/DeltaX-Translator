@@ -1,0 +1,40 @@
+name: Step 6 task 43 manual replay
+on:
+  push:
+    paths: ['.github/workflows/step6-manual-replay.yml']
+  workflow_dispatch:
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          PYTHONPATH=translator python - <<'PY'
+          from session import Session
+          from queue import Queue
+          from threading import Thread,Event
+          sent=[]; received=[]; errors=[]
+          done=Event()
+          def send(w,r): sent.append((list(w),r)); done.set()
+          def receive(w,r): received.append((list(w),r))
+          s=Session(None,None,None,None,send,lambda *a:None,errors.append,receive)
+          assert not s.replay()
+          q=Queue()
+          wave=[1,2,3]
+          q.put((wave,24000))
+          t=Thread(target=s._play,args=(q,True))
+          t.start()
+          assert done.wait(3)
+          s.stop_event.set(); t.join(3)
+          assert not t.is_alive() and not errors
+          wave[0]=99
+          assert s.replay() and sent==[([1,2,3],24000)]*2
+          assert not s.replay(False)
+          s._deliver([4,5],16000,False)
+          assert s.replay(False) and received==[([4,5],16000)]*2
+          assert len(sent)==2
+          print('PASS automatic playback and cached manual replay without synthesis')
+          PY
