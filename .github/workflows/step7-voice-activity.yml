@@ -1,0 +1,47 @@
+name: Step 7 task 52 voice activity
+on:
+  push:
+    paths: ['.github/workflows/step7-voice-activity.yml']
+  workflow_dispatch:
+jobs:
+  vad:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install numpy scipy
+      - run: |
+          PYTHONPATH=translator python - <<'PY'
+          import sys,types,numpy as np
+          sd=types.ModuleType('sounddevice')
+          sd.query_devices=lambda *a:dict(default_samplerate=16000)
+          class Stream:
+              def __init__(self,callback,**kw): self.callback=callback
+              def __enter__(self):
+                  for amplitude in [0.001]*5+[0.02]*5+[0.001]*30:
+                      self.callback(np.full((320,1),amplitude,dtype=np.float32),320,None,None)
+                  return self
+              def __exit__(self,*a): pass
+          sd.InputStream=Stream
+          sys.modules['sounddevice']=sd
+          whisper=types.ModuleType('faster_whisper')
+          whisper.WhisperModel=object
+          sys.modules['faster_whisper']=whisper
+          from recognition import Recognition
+          r=Recognition(model=object())
+          captured=[]
+          def transcribe(audio):
+              captured.append(audio)
+              yield 'speech','es'
+          r.transcribe_segments=transcribe
+          g=r.listen(0)
+          try:
+              assert next(g)==('speech','es')
+              assert len(captured)==1
+              assert np.allclose(captured[0][:1600],0.02)
+              assert len(captured[0])==11200
+          finally: g.close()
+          print('PASS: activity threshold and speech dispatch; synthetic frames, not real microphone')
+          PY
