@@ -1,0 +1,44 @@
+name: Step 6 task 40 automatic language detection
+on:
+  push:
+    paths: ['.github/workflows/step6-language-detection.yml']
+  workflow_dispatch:
+jobs:
+  detection:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - run: pip install numpy scipy
+      - name: Validate automatic and per-segment language detection
+        run: |
+          python - <<'PY'
+          import sys, types
+          import numpy as np
+          from types import SimpleNamespace as S
+          sys.modules['sounddevice']=types.ModuleType('sounddevice')
+          sys.modules['faster_whisper']=types.ModuleType('faster_whisper')
+          sys.modules['faster_whisper'].WhisperModel=object
+          sys.path.insert(0,'translator')
+          from recognition import Recognition
+          class Model:
+              def __init__(self): self.calls=[]
+              def transcribe(self,audio,**kw):
+                  self.calls.append(kw)
+                  if len(audio)==32000:
+                      return iter([S(text=' Hola ',start=0,end=1),S(text=' Hello ',start=1,end=2)]),S(language='es')
+                  return iter([]),S(language='es' if audio[0]==1 else 'en')
+          audio=np.concatenate([np.ones(16000),np.zeros(16000)])
+          m=Model()
+          r=Recognition(model=m)
+          assert list(r.transcribe_segments(audio))==[('Hola','es'),('Hello','en')]
+          assert len(m.calls)==3 and all(c['language'] is None for c in m.calls)
+          assert m.calls[0]['multilingual'] is True
+          m=Model()
+          r=Recognition(language='en',model=m)
+          assert list(r.transcribe_segments(audio))==[('Hola','en'),('Hello','en')]
+          assert len(m.calls)==1 and m.calls[0]['multilingual'] is False
+          print('PASS: automatic per-segment detection and manual override with simulated model')
+          PY
