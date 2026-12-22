@@ -1,0 +1,21 @@
+name: Step 6 task 44 fixed voice
+on:
+  push:
+    paths: ['.github/workflows/step6-fixed-voice.yml']
+  workflow_dispatch:
+jobs:
+  voice:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python - <<'PY'
+          import ast
+          from pathlib import Path
+          tree=ast.parse(Path('translator/main.py').read_text())
+          assignments=[n for n in tree.body if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='selected_speaker' for t in n.targets)]
+          assert len(assignments)==1 and ast.literal_eval(assignments[0].value)=='Sean Connery'
+          assert not any(isinstance(n,ast.Call) and isinstance(n.func,ast.Attribute) and isinstance(n.func.value,ast.Name) and n.func.value.id=='speaker' and n.func.attr=='get' for n in ast.walk(tree))
+          assert any(isinstance(n,ast.Name) and n.id=='selected_speaker' and isinstance(n.ctx,ast.Load) for n in ast.walk(tree))
+          print('Fixed voice selection configuration verified; acoustic identity not tested')
+          PY
