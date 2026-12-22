@@ -1,0 +1,34 @@
+name: Step 6 task 49 processing indicators
+on:
+  push:
+    paths: ['.github/workflows/step6-processing-indicators.yml']
+  workflow_dispatch:
+jobs:
+  indicators:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          python - <<'PY'
+          import ast
+          from pathlib import Path
+          from types import SimpleNamespace as S
+          tree=ast.parse(Path('translator/main.py').read_text(encoding='utf8'))
+          fn=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='report')
+          states=[]; pending=[]
+          env=dict(root=S(after=lambda delay,callback:pending.append(callback)),status=S(set=states.append),ui_language=S(get=lambda:'ES'),dictionary={})
+          exec(compile(ast.Module(body=[fn],type_ignores=[]),'main.py','exec'),env)
+          for state in ['Traduciendo','Cargando motores locales','Traducción activa','Traducción completada','Detenido']:
+              env['report'](state)
+              pending.pop(0)()
+          assert states==['Traduciendo','Cargando motores locales','Traducción activa','Traducción completada','Detenido']
+          env['ui_language']=S(get=lambda:'EN')
+          env['dictionary']={'Detenido':'Stopped'}
+          env['report']('Detenido')
+          pending.pop(0)()
+          assert states[-1]=='Stopped'
+          print('PASS task 49 status callback; visual animation not validated')
+          PY
