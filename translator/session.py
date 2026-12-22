@@ -77,10 +77,14 @@ class Session:
                 target = self.target_language or ("en" if outgoing else "es")
                 if self.target_language == "auto":
                     target = "es" if language.split("-")[0] == "en" else "en"
-                translated = text if language.split("-")[0] == target else self.translation.translate(text, language, target)
-                self.receive_text(text, translated)
-                translated_at = monotonic()
-                wave, rate = self.voice.synthesize(translated, target)
+                try:
+                    translated = text if language.split("-")[0] == target else self.translation.translate(text, language, target)
+                    self.receive_text(text, translated)
+                    translated_at = monotonic()
+                    wave, rate = self.voice.synthesize(translated, target)
+                except Exception as exc:
+                    self.on_error(exc)
+                    continue
                 self.metrics[outgoing].append({'translation_seconds': translated_at - started, 'voice_seconds': monotonic() - translated_at})
                 if audio_queue is not None:
                     audio_queue.put((wave, rate))
