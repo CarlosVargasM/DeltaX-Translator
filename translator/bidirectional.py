@@ -13,7 +13,7 @@ class BidirectionalSession:
         self.connect = connect
         self.languages = (target, source)
 
-    async def run(self, inputs, outputs, transcripts):
+    async def run(self, inputs, outputs, transcripts, originals=None):
         key = os.environ["OPENAI_API_KEY"]
         async def channel(index):
             async with self.connect(URL, additional_headers={"Authorization": "Bearer " + key}) as ws:
@@ -28,6 +28,8 @@ class BidirectionalSession:
                         kind = event["type"]
                         if kind == "session.output_audio.delta":
                             await outputs[index](base64.b64decode(event["delta"]))
+                        elif kind == "session.input_transcript.delta" and originals is not None:
+                            await originals[index](event["delta"])
                         elif kind == "session.output_transcript.delta":
                             await transcripts[index](event["delta"])
                         elif kind == "error":
