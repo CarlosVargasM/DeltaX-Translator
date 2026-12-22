@@ -1,0 +1,35 @@
+name: Step 8 task 72 local model availability
+on:
+  push:
+    paths: ['.github/workflows/step8-local-models.yml']
+  workflow_dispatch:
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          pip install huggingface_hub
+          python - <<'PY'
+          from huggingface_hub import snapshot_download
+          snapshot_download('Systran/faster-whisper-small',local_dir='/tmp/models/whisper',allow_patterns=['model.bin','config.json','tokenizer.json','vocabulary.txt'])
+          snapshot_download('rhasspy/piper-voices',local_dir='/tmp/models/piper',allow_patterns=['en/en_US/ryan/medium/en_US-ryan-medium.onnx*','es/es_ES/davefx/medium/es_ES-davefx-medium.onnx*'])
+          PY
+      - run: |
+          HF_HUB_OFFLINE=1 PYTHONPATH=translator python - <<'PY'
+          from local_models import inspect_models
+          from pathlib import Path
+          root=Path('/tmp/models')
+          manifests={'whisper':['whisper/model.bin','whisper/config.json','whisper/tokenizer.json'],'piper-en':['piper/en/en_US/ryan/medium/en_US-ryan-medium.onnx','piper/en/en_US/ryan/medium/en_US-ryan-medium.onnx.json'],'piper-es':['piper/es/es_ES/davefx/medium/es_ES-davefx-medium.onnx','piper/es/es_ES/davefx/medium/es_ES-davefx-medium.onnx.json']}
+          result=inspect_models(root,manifests)
+          assert all(v['available'] for v in result.values()),result
+          p=root/manifests['piper-en'][1]
+          p.unlink()
+          result=inspect_models(root,manifests)
+          assert result['piper-en']['missing']==[manifests['piper-en'][1]]
+          assert result['whisper']['available'] and result['piper-es']['available']
+          print(result)
+          PY
