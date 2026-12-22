@@ -4,6 +4,7 @@ from queue import Queue, Empty
 from collections import deque
 from threading import RLock
 from time import monotonic
+from copy import deepcopy
 
 class Session:
     def __init__(self, outgoing, incoming, translation, voice, send_audio,
@@ -21,6 +22,8 @@ class Session:
         self.threads = []
         self.echo_lock = RLock()
         self.last_output = {True: deque(maxlen=1), False: deque(maxlen=1)}
+        self.replay_lock = RLock()
+        self.last_played = {True: None, False: None}
         self.metrics = {True: deque(maxlen=1000), False: deque(maxlen=1000)}
 
     def start(self, microphone, meeting_capture):
@@ -72,9 +75,9 @@ class Session:
                 if audio_queue is not None:
                     audio_queue.put((wave, rate))
                 elif outgoing:
-                    self.send_audio(wave, rate)
+                    self._deliver(wave, rate, True)
                 elif self.receive_audio is not None:
-                    self.receive_audio(wave, rate)
+                    self._deliver(wave, rate, False)
         except Exception as exc:
             self.on_error(exc)
             self.stop_event.set()
@@ -88,10 +91,29 @@ class Session:
                     continue
                 sink = self.send_audio if outgoing else self.receive_audio
                 if sink is not None:
-                    sink(wave, rate)
+                    self._deliver(wave, rate, outgoing)
         except Exception as exc:
             self.on_error(exc)
             self.stop_event.set()
+
+    def _deliver(self, wave, rate, outgoing):
+        sink = self.send_audio if outgoing else self.receive_audio
+        if sink is None:
+            return
+        with self.replay_lock:
+            sink(wave, rate)
+            self.last_played[outgoing] = (deepcopy(wave), rate)
+
+    def replay(self, outgoing=True):
+        """Replay the last successfully played audio without another synthesis."""
+        with self.replay_lock:
+            cached = self.last_played[outgoing]
+            sink = self.send_audio if outgoing else self.receive_audio
+            if cached is None or sink is None:
+                return False
+            wave, rate = cached
+            sink(deepcopy(wave), rate)
+            return True
 
     def stop(self):
         self.stop_event.set()
