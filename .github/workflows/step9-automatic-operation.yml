@@ -1,0 +1,38 @@
+name: Step 9 task 77 automatic operation
+on:
+  push:
+    paths: ['.github/workflows/step9-automatic-operation.yml']
+  workflow_dispatch:
+jobs:
+  automatic:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          PYTHONPATH=translator python - <<'PY'
+          from session import Session
+          from threading import Event
+          class Recognizer:
+              def listen(self,input_device,stop):
+                  for n in range(5):
+                      yield (str(n),'es')
+                  stop.wait(5)
+          class Translator:
+              def translate(self,text,source,target):
+                  assert (source,target)==('es','en')
+                  return 'translated '+text
+          class Voice:
+              def synthesize(self,text,lang): return [int(text.split()[-1])],24000
+          outputs=[]; transcripts=[]; errors=[]; done=Event()
+          def send(w,r):
+              outputs.append(w[0])
+              if len(outputs)==5: done.set()
+          s=Session(Recognizer(),None,Translator(),Voice(),send,lambda a,b:transcripts.append((a,b)),errors.append)
+          s.start(0,None)
+          try:
+              assert done.wait(5)
+              assert outputs==list(range(5)) and len(transcripts)==5 and not errors
+          finally:
+              s.stop()
+          print('Five utterances automatically processed after one start; recognition, translation and synthesis simulated')
+          PY
