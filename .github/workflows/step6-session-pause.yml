@@ -1,0 +1,31 @@
+name: Step 6 task 48 session pause
+on:
+  push:
+    paths: ['.github/workflows/step6-session-pause.yml']
+  workflow_dispatch:
+jobs:
+  lifecycle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          PYTHONPATH=translator python - <<'PY'
+          from session import Session
+          from threading import Thread,Event
+          from queue import Queue
+          played=Event()
+          s=Session(None,None,None,None,lambda *a:played.set(),lambda *a:None,lambda e:None)
+          q=Queue()
+          s.pause()
+          q.put(([1],24000))
+          t=Thread(target=s._play,args=(q,True))
+          s.threads=[t]
+          t.start()
+          assert not played.wait(.3)
+          s.resume()
+          assert played.wait(2)
+          s.pause()
+          s.stop()
+          assert not t.is_alive() and not s.threads
+          print('Queued playback pause, resume and stop verified')
+          PY
