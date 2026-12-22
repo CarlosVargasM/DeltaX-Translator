@@ -1,0 +1,37 @@
+name: Step 8 task 70 offline voice
+on:
+  push:
+    paths: ['.github/workflows/step8-offline-voice.yml']
+  workflow_dispatch:
+jobs:
+  voice:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          pip install piper-tts huggingface_hub numpy
+          PYTHONPATH=translator python - <<'PY'
+          from selected_voice import SelectedVoice
+          from huggingface_hub import hf_hub_download
+          for path in SelectedVoice.PRESETS['Ryan'].values():
+              for ext in ['.onnx','.onnx.json']:
+                  hf_hub_download('rhasspy/piper-voices',path+ext)
+          PY
+      - run: |
+          HF_HUB_OFFLINE=1 PYTHONPATH=translator python - <<'PY'
+          import socket,numpy as np
+          from selected_voice import SelectedVoice
+          def deny(*a,**kw): raise RuntimeError('Network disabled')
+          socket.socket.connect=deny
+          socket.create_connection=deny
+          v=SelectedVoice()
+          v.select('Ryan')
+          for lang,phrase in [('en','Good morning'),('es','Buenos días')]:
+              wave,rate=v.synthesize(phrase,lang)
+              assert rate>0 and len(wave)>rate/4 and np.isfinite(wave).all()
+              assert np.max(np.abs(wave))>0.001
+              print(lang,rate,len(wave))
+          PY
