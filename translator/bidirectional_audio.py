@@ -60,7 +60,11 @@ class BidirectionalAudio:
                 async def emit(value):
                     self.receive("",(f"{self.source.upper()} → {self.target.upper()}: " if index == 0 else f"{self.target.upper()} → {self.source.upper()}: ")+value)
                 return emit
-            await BidirectionalSession(connect, self.source, self.target).run([source(s) for s in ins],[sink(s) for s in outs],[transcript(i) for i in range(2)])
+            def original(index):
+                async def emit(value):
+                    self.receive((self.source if index == 0 else self.target).upper()+": "+value,"")
+                return emit
+            await BidirectionalSession(connect, self.source, self.target).run([source(s) for s in ins],[sink(s) for s in outs],[transcript(i) for i in range(2)],originals=[original(i) for i in range(2)])
 
     def stop(self):
         self.stopping.set()
