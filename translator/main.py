@@ -42,7 +42,7 @@ inputs = {f'{d["id"]}: {d["name"]}':d["id"] for d in devices if d["input"]}
 outputs = {f'{d["id"]}: {d["name"]}':d["id"] for d in devices if d["output"]}
 fields = []
 field_labels = []
-for label, options in [("Micrófono", inputs), ("Audio reunión", inputs), ("Micrófono virtual de reunión", outputs), ("Auriculares / Bluetooth / USB", outputs)]:
+for label, options in [("Micrófono", inputs), ("Segunda entrada / audio reunión", inputs), ("Segunda salida / micrófono virtual", outputs), ("Auriculares / Bluetooth / USB", outputs)]:
     caption = ttk.Label(root,text=label)
     caption.pack()
     field_labels.append(caption)
@@ -61,7 +61,7 @@ target.pack()
 meeting_hint = tk.StringVar(value='')
 meeting_label = ttk.Label(root,textvariable=meeting_hint,wraplength=390)
 def refresh_mode(*_):
-    meeting = mode.get() == "Reunión"
+    meeting = mode.get() in ("Reunión", "Conversación")
     for i in (1,2):
         if meeting:
             field_labels[i].pack(before=field_labels[3])
@@ -69,7 +69,7 @@ def refresh_mode(*_):
         else:
             field_labels[i].pack_forget()
             fields[i].pack_forget()
-    if meeting:
+    if mode.get() == "Reunión":
         profile = meeting_profile(devices)
         if profile:
             for field, device_id in zip(fields,profile['ids']):
@@ -145,6 +145,16 @@ def start():
         playback = outputs[fields[3].get()]
     except KeyError:
         report("Selecciona los dispositivos de audio")
+        return
+    if selected_mode in ("conversation", "meeting"):
+        try:
+            from bidirectional_audio import BidirectionalAudio
+            app = BidirectionalAudio([inputs[fields[0].get()], inputs[fields[1].get()]], [outputs[fields[2].get()], playback], receive, report)
+            app.start()
+            start_button.config(state="disabled")
+            report("Traducción activa")
+        except Exception as exc:
+            report(exc)
         return
     if selected_mode == 'meeting' and not meeting_profile(devices):
         report('Two separate virtual audio cables required')
