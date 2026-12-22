@@ -1,0 +1,28 @@
+name: Step 6 task 45 volume
+on:
+  push:
+    paths: ['.github/workflows/step6-volume.yml']
+  workflow_dispatch:
+jobs:
+  volume:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          PYTHONPATH=translator python - <<'PY'
+          from session import Session
+          out=[]
+          s=Session(None,None,None,None,lambda w,r:out.append((w,r)),lambda *a:None,lambda e:None)
+          s.set_volume(.5)
+          s._deliver([.8,-.4],24000,True)
+          assert out[-1]==([.4,-.2],24000)
+          s.set_volume(0)
+          assert s.replay() and out[-1]==([0,0],24000)
+          s.set_volume(1)
+          assert s.replay() and out[-1]==([.8,-.4],24000)
+          for value in (-1,2,float('nan')):
+              try: s.set_volume(value)
+              except ValueError: pass
+              else: raise AssertionError(value)
+          print('Gain, mute and unmodified replay cache verified')
+          PY
