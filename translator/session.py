@@ -19,6 +19,8 @@ class Session:
         self.receive_audio = receive_audio
         self.on_error = on_error
         self.stop_event = Event()
+        self.running_gate = Event()
+        self.running_gate.set()
         self.threads = []
         self.echo_lock = RLock()
         self.last_output = {True: deque(maxlen=1), False: deque(maxlen=1)}
@@ -33,6 +35,7 @@ class Session:
         if self.incoming is not None and microphone == meeting_capture:
             raise ValueError("Use separate microphone and meeting capture devices")
         self.stop_event.clear()
+        self.running_gate.set()
         for recognizer, device, outgoing in (
             (self.outgoing, microphone, True),
             (self.incoming, meeting_capture, False)):
@@ -60,10 +63,16 @@ class Session:
     def _process(self, q, outgoing, audio_queue=None):
         try:
             while not self.stop_event.is_set():
+                if not self.running_gate.wait(0.1) or self.stop_event.is_set():
+                    continue
                 try:
                     text, language = q.get(timeout=0.1)
                 except Empty:
                     continue
+                while not self.stop_event.is_set() and not self.running_gate.wait(0.1):
+                    pass
+                if self.stop_event.is_set():
+                    break
                 started = monotonic()
                 target = self.target_language or ("en" if outgoing else "es")
                 if self.target_language == "auto":
@@ -90,6 +99,10 @@ class Session:
                     wave, rate = q.get(timeout=0.1)
                 except Empty:
                     continue
+                while not self.stop_event.is_set() and not self.running_gate.wait(0.1):
+                    pass
+                if self.stop_event.is_set():
+                    break
                 sink = self.send_audio if outgoing else self.receive_audio
                 if sink is not None:
                     self._deliver(wave, rate, outgoing)
@@ -130,8 +143,15 @@ class Session:
             sink(self._scaled(deepcopy(wave)), rate)
             return True
 
+    def pause(self):
+        self.running_gate.clear()
+
+    def resume(self):
+        self.running_gate.set()
+
     def stop(self):
         self.stop_event.set()
+        self.running_gate.set()
         for thread in self.threads:
             thread.join()
         self.threads.clear()
