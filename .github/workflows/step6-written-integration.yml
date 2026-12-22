@@ -7,6 +7,7 @@ jobs:
   desktop-ui:
     runs-on: windows-latest
     env:
+      PYTHONUTF8: '1'
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
     steps:
       - uses: actions/checkout@v4
@@ -42,7 +43,7 @@ jobs:
           translate_written()
           deadline=time.monotonic()+90
           def check():
-              if translate_button.cget("state")=="normal" or time.monotonic()>deadline:
+              if str(translate_button.cget("state"))=="normal" or time.monotonic()>deadline:
                   root.quit()
               else:
                   root.after(50,check)
@@ -53,6 +54,6 @@ jobs:
           print("Displayed:",result)
           print("Status:",statuses)
           assert result and "Traducción completada" in statuses
-          assert translate_button.cget("state")=="normal"
+          assert str(translate_button.cget("state"))=="normal"
           root.destroy()
           PY
