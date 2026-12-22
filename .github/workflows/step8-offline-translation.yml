@@ -1,0 +1,37 @@
+name: Step 8 task 69 offline translation
+on:
+  push:
+    paths: ['.github/workflows/step8-offline-translation.yml']
+  workflow_dispatch:
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install 'transformers<5' sentencepiece sacremoses argostranslate
+          python - <<'PY'
+          from transformers import MarianMTModel,MarianTokenizer
+          for pair in ['es-en','en-es']:
+              name='Helsinki-NLP/opus-mt-'+pair
+              MarianTokenizer.from_pretrained(name)
+              MarianMTModel.from_pretrained(name)
+          PY
+      - run: |
+          HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 PYTHONPATH=translator python - <<'PY'
+          import socket
+          from translation import Translation
+          def deny(*a,**kw): raise RuntimeError('Network disabled')
+          socket.socket.connect=deny
+          socket.create_connection=deny
+          engine=Translation()
+          for src,dst,phrase,expected in [('es','en','Buenos días','good morning'),('en','es','Good morning','buenos días')]:
+              result=engine.translate(phrase,src,dst)
+              assert expected in result.lower(),result
+              assert (src,dst) in engine.models
+              print(src,dst,result)
+          PY
