@@ -1,0 +1,49 @@
+name: Step 7 task 51 concurrent capture
+on:
+  push:
+    paths: ['.github/workflows/step7-concurrent-capture.yml']
+  workflow_dispatch:
+jobs:
+  concurrent:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          PYTHONPATH=translator python - <<'PY'
+          from session import Session
+          from threading import Event
+          entered=Event(); captured=Event(); release=Event(); finished=Event()
+          errors=[]; outputs=[]
+          class Recognition:
+              def listen(self,input_device,stop):
+                  yield 'uno','es'
+                  if not entered.wait(5): raise RuntimeError('Processing did not start')
+                  captured.set()
+                  yield 'dos','es'
+                  stop.wait(5)
+          class Translation:
+              def translate(self,text,source,target):
+                  if text=='uno':
+                      entered.set()
+                      if not release.wait(5): raise RuntimeError('Capture blocked')
+                  return text
+          class Voice:
+              def synthesize(self,text,target): return text,24000
+          def sink(wave,rate):
+              outputs.append(wave)
+              if len(outputs)==2: finished.set()
+          s=Session(Recognition(),None,Translation(),Voice(),sink,lambda *a:None,errors.append,target_language='en')
+          s.start(0,None)
+          try:
+              assert captured.wait(5),errors
+              release.set()
+              assert finished.wait(5),errors
+              assert outputs==['uno','dos'] and not errors
+          finally:
+              release.set()
+              s.stop()
+          print('PASS: capture continues while translation is blocked; simulated audio only')
+          PY
