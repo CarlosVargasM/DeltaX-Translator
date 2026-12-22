@@ -1,0 +1,38 @@
+name: Step 7 task 53 echo and noise
+on:
+  push:
+    paths: ['.github/workflows/step7-echo-noise.yml']
+  workflow_dispatch:
+jobs:
+  echo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install numpy scipy
+      - run: |
+          PYTHONPATH=translator python - <<'PY'
+          import numpy as np
+          from echo import EchoCanceller,PlaybackReference
+          rng=np.random.default_rng(53)
+          ref=rng.normal(0,.15,32000).astype(np.float32)
+          speech=rng.normal(0,.025,len(ref)).astype(np.float32)
+          echo=.6*np.roll(ref,5)
+          mic=speech+echo
+          out=EchoCanceller(taps=64).process(mic,ref)
+          sl=slice(16000,None)
+          before=np.mean((mic[sl]-speech[sl])**2)
+          after=np.mean((out[sl]-speech[sl])**2)
+          improvement=10*np.log10(before/after)
+          print('Echo reduction dB:',float(improvement))
+          assert improvement>15
+          assert np.corrcoef(out[sl],speech[sl])[0,1]>.9
+          p=PlaybackReference()
+          p.push(np.zeros(480),24000)
+          assert len(p.frames)==320
+          clean=np.ones(320,dtype=np.float32)*.01
+          assert np.allclose(p.filter(clean),clean)
+          print('Echo reduction and reference resampling verified; ambient noise suppression not covered')
+          PY
