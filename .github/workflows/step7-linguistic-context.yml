@@ -24,4 +24,10 @@ jobs:
           engine.translate('La entidad lo desembolsó.','es','en')
           assert len(requests)==2
           assert any('El banco aprobó el crédito.' in m['content'] for m in requests[1]['messages']), 'Prior linguistic context absent from second request'
+          assert requests[1]['messages'][-1]['content']=='La entidad lo desembolsó.'
+          engine.reset_context()
+          engine.translate('Nuevo documento','es','en')
+          assert len(requests[-1]['messages'])==2
+          engine.translate('New direction','en','es')
+          assert len(requests[-1]['messages'])==2
           PY
