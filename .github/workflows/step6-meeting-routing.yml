@@ -1,0 +1,32 @@
+name: Step 6 task 39 meeting routing
+on:
+  push:
+    paths: ['.github/workflows/step6-meeting-routing.yml']
+  workflow_dispatch:
+jobs:
+  meeting:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - name: Validate meeting audio routing
+        shell: bash
+        run: |
+          python - <<'PY'
+          import sys
+          sys.path.insert(0,'translator')
+          from meeting_setup import meeting_profile
+          def d(i,n,inp,out,host='Windows WASAPI'):
+              return dict(id=i,name=n,input=inp,output=out,host=host)
+          devices=[d(1,'Microphone',1,0),d(2,'Speakers',0,1),d(3,'CABLE-A Input',0,1),d(4,'CABLE-A Output',1,0),d(5,'CABLE-B Input',0,1),d(6,'CABLE-B Output',1,0)]
+          p=meeting_profile(devices)
+          assert p['ids']==[1,6,3,2],p
+          assert p['mic']=='CABLE-A Output' and p['speaker']=='CABLE-B Input',p
+          assert meeting_profile(devices[:-1]) is None
+          assert meeting_profile(devices,microphone_id=99) is None
+          assert meeting_profile(devices,speaker_id=99) is None
+          assert meeting_profile(devices[:2]) is None
+          print('PASS: meeting routing, isolated cables, missing devices, explicit selection')
+          PY
