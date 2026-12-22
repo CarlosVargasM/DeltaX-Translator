@@ -1,0 +1,34 @@
+name: Step 6 task 50 error recovery
+on:
+  push:
+    paths: ['.github/workflows/step6-error-recovery.yml']
+  workflow_dispatch:
+jobs:
+  recovery:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          PYTHONPATH=translator python - <<'PY'
+          from session import Session
+          from queue import Queue
+          from threading import Thread,Event
+          class Translation:
+              def translate(self,text,*args):
+                  if text=='bad': raise RuntimeError('temporary failure')
+                  return 'good'
+          class Voice:
+              def synthesize(self,*args): return [1],24000
+          errors=[]; done=Event(); output=[]
+          def send(w,r): output.append((w,r)); done.set()
+          s=Session(None,None,Translation(),Voice(),send,lambda *a:None,errors.append)
+          q=Queue()
+          q.put(('bad','es')); q.put(('ok','es'))
+          t=Thread(target=s._process,args=(q,True))
+          s.threads=[t]; t.start()
+          assert done.wait(3)
+          assert len(errors)==1 and output==[([1],24000)] and not s.stop_event.is_set()
+          s.stop()
+          assert not t.is_alive()
+          print('Failed utterance isolated; subsequent utterance processed')
+          PY
