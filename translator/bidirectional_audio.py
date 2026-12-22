@@ -6,7 +6,10 @@ from websockets.asyncio.client import connect
 from bidirectional import BidirectionalSession
 
 class BidirectionalAudio:
-    def __init__(self, inputs, outputs, receive, report):
+    def __init__(self, inputs, outputs, receive, report, source='es', target='en'):
+        if {source, target} != {'es', 'en'}:
+            raise ValueError('Par de idiomas no validado')
+        self.source, self.target = source, target
         if len(set(inputs)) != 2 or len(set(outputs)) != 2:
             raise ValueError("Se requieren dos entradas y dos salidas independientes")
         self.inputs, self.outputs = inputs, outputs
@@ -55,9 +58,9 @@ class BidirectionalAudio:
                 return write
             def transcript(index):
                 async def emit(value):
-                    self.receive("",("ES → EN: " if index == 0 else "EN → ES: ")+value)
+                    self.receive("",(f"{self.source.upper()} → {self.target.upper()}: " if index == 0 else f"{self.target.upper()} → {self.source.upper()}: ")+value)
                 return emit
-            await BidirectionalSession(connect).run([source(s) for s in ins],[sink(s) for s in outs],[transcript(i) for i in range(2)])
+            await BidirectionalSession(connect, self.source, self.target).run([source(s) for s in ins],[sink(s) for s in outs],[transcript(i) for i in range(2)])
 
     def stop(self):
         self.stopping.set()
