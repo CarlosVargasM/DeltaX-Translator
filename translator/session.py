@@ -1,6 +1,6 @@
 """Automatic utterance translation with independent incoming/outgoing channels."""
 from threading import Event, Thread
-from queue import Queue, Empty
+from queue import Queue, Empty, Full
 from collections import deque
 from threading import RLock
 from time import monotonic
@@ -41,8 +41,8 @@ class Session:
             (self.incoming, meeting_capture, False)):
             if recognizer is None:
                 continue
-            q = Queue()
-            audio_queue = Queue()
+            q = Queue(maxsize=32)
+            audio_queue = Queue(maxsize=8)
             self.threads.extend([
                 Thread(target=self._play, args=(audio_queue, outgoing), daemon=True),
                 Thread(target=self._capture, args=(recognizer, device, q), daemon=True),
@@ -50,12 +50,22 @@ class Session:
         for thread in self.threads:
             thread.start()
 
+    def _enqueue(self, queue, item):
+        while not self.stop_event.is_set():
+            try:
+                queue.put(item, timeout=0.1)
+                return True
+            except Full:
+                continue
+        return False
+
     def _capture(self, recognizer, device, q):
         try:
             for result in recognizer.listen(input_device=device, stop=self.stop_event):
                 if self.stop_event.is_set():
                     break
-                q.put(result)
+                if not self._enqueue(q, result):
+                    break
         except Exception as exc:
             self.on_error(exc)
             self.stop_event.set()
@@ -87,7 +97,8 @@ class Session:
                     continue
                 self.metrics[outgoing].append({'translation_seconds': translated_at - started, 'voice_seconds': monotonic() - translated_at})
                 if audio_queue is not None:
-                    audio_queue.put((wave, rate))
+                    if not self._enqueue(audio_queue, (wave, rate)):
+                        break
                 elif outgoing:
                     self._deliver(wave, rate, True)
                 elif self.receive_audio is not None:
