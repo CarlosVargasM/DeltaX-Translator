@@ -1,0 +1,35 @@
+name: Step 7 task 57 memory bounds
+on:
+  push:
+    paths: ['.github/workflows/step7-memory-bounds.yml']
+  workflow_dispatch:
+jobs:
+  memory:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          PYTHONPATH=translator python - <<'PY'
+          import io,json,tracemalloc,gc
+          from approved_text_engine import ApprovedTextEngine
+          from session import Session
+          def transport(request,timeout):
+              return io.StringIO(json.dumps({'choices':[{'finish_reason':'stop','message':{'content':'translated'}}]}))
+          e=ApprovedTextEngine(api_key='test',transport=transport)
+          s=Session(None,None,None,None,None,None,None)
+          def batch(start):
+              for i in range(start,start+2000):
+                  e.translate(str(i)+'a'*3000,'es','en')
+                  s.metrics[True].append({'translation_seconds':float(i),'voice_seconds':0.1})
+          tracemalloc.start()
+          batch(0); gc.collect()
+          baseline=tracemalloc.get_traced_memory()[0]
+          batch(2000); gc.collect()
+          current,peak=tracemalloc.get_traced_memory()
+          assert len(s.metrics[True])==1000
+          assert current-baseline<262144,(baseline,current,peak)
+          print('PASS bounded retained Python memory',baseline,current,peak)
+          PY
