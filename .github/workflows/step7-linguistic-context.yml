@@ -1,0 +1,27 @@
+name: Step 7 task 55 linguistic context
+on:
+  push:
+    paths: ['.github/workflows/step7-linguistic-context.yml']
+  workflow_dispatch:
+jobs:
+  context:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          PYTHONPATH=translator python - <<'PY'
+          import io,json
+          from approved_text_engine import ApprovedTextEngine
+          requests=[]
+          def transport(request,timeout):
+              requests.append(json.loads(request.data))
+              return io.StringIO(json.dumps({'choices':[{'finish_reason':'stop','message':{'content':'translated'}}]}))
+          engine=ApprovedTextEngine(api_key='test',transport=transport)
+          engine.translate('El banco aprobó el crédito.','es','en')
+          engine.translate('La entidad lo desembolsó.','es','en')
+          assert len(requests)==2
+          assert any('El banco aprobó el crédito.' in m['content'] for m in requests[1]['messages']), 'Prior linguistic context absent from second request'
+          PY
