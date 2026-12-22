@@ -25,6 +25,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: DeltaX-Translator-Windows
+          retention-days: 7
           path: dist/DeltaX-Translator/
           if-no-files-found: error
       - name: Functional multilingual audio
@@ -50,5 +51,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: DeltaX-Translator-Android
+          retention-days: 7
           path: android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
