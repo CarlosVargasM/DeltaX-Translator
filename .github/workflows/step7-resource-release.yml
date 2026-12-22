@@ -1,0 +1,42 @@
+name: Step 7 task 62 resource release
+on:
+  push:
+    paths: ['.github/workflows/step7-resource-release.yml']
+  workflow_dispatch:
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          PYTHONPATH=translator python - <<'PY'
+          import asyncio,sys,types
+          from unittest.mock import MagicMock
+          from contextlib import contextmanager
+          sd=types.ModuleType('sounddevice')
+          opened=[]; closed=[]
+          @contextmanager
+          def stream(device,**kw):
+              opened.append(device)
+              try: yield object()
+              finally: closed.append(device)
+          sd.RawInputStream=sd.RawOutputStream=stream
+          sys.modules['sounddevice']=sd
+          for name in ['websockets','websockets.asyncio','websockets.asyncio.client']:
+              sys.modules[name]=types.ModuleType(name)
+          sys.modules['websockets.asyncio.client'].connect=MagicMock()
+          import bidirectional_audio as b
+          class Session:
+              def __init__(self,*args): pass
+              async def run(self,*args): raise RuntimeError('simulated network failure')
+          b.BidirectionalSession=Session
+          a=b.BidirectionalAudio([0,1],[2,3],lambda *a:None,lambda *a:None)
+          try: asyncio.run(a._run())
+          except RuntimeError as exc: assert str(exc)=='simulated network failure'
+          else: raise AssertionError('Expected failure')
+          assert opened==[0,1,2,3] and closed==[3,2,1,0]
+          print('PASS all four audio stream contexts released on failure; simulated devices')
+          PY
