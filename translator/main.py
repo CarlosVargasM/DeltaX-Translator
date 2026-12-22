@@ -50,11 +50,8 @@ for label, options in [("Micrófono", inputs), ("Segunda entrada / audio reunió
     field.pack()
     fields.append(field)
     if options: field.current(0)
-voice_label = ttk.Label(root,text="Voz")
-voice_label.pack()
-speaker = ttk.Combobox(root,values=["Ryan","Alba","Qwen Ryan","Scottish Gentleman"],state="readonly")
-speaker.pack()
-speaker.set("Ryan")
+# Fixed personal voice preference; no manual selector.
+selected_speaker = "Sean Connery"
 target = ttk.Combobox(root,values=["English","Español"],state="readonly")
 target.set("English")
 target.pack()
@@ -154,7 +151,7 @@ def start():
     selected_mode = {"Reunión":"meeting","Discurso":"speech","Conversación":"conversation"}[mode.get()]
     target_language = "en" if target.get() == "English" else "es"
     try:
-        args = (inputs[fields[0].get()],inputs[fields[1].get()] if selected_mode in ("meeting","conversation") else None,outputs[fields[2].get()] if selected_mode in ("meeting","conversation") else None,speaker.get())
+        args = (inputs[fields[0].get()],inputs[fields[1].get()] if selected_mode in ("meeting","conversation") else None,outputs[fields[2].get()] if selected_mode in ("meeting","conversation") else None,selected_speaker)
         playback = outputs[fields[3].get()]
     except KeyError:
         report("Selecciona los dispositivos de audio")
