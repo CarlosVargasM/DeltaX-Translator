@@ -1,0 +1,43 @@
+name: Step 6 task 41 manual language selection
+on:
+  push:
+    paths: ['.github/workflows/step6-manual-language.yml']
+  workflow_dispatch:
+jobs:
+  selection:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          python - <<'PY'
+          import ast,sys,types
+          from pathlib import Path
+          from types import SimpleNamespace as S
+          sys.path.insert(0,'translator')
+          sys.modules['sounddevice']=types.ModuleType('sounddevice')
+          for n in ['websockets','websockets.asyncio','websockets.asyncio.client']:
+              sys.modules[n]=types.ModuleType(n)
+          sys.modules['websockets.asyncio.client'].connect=None
+          from bidirectional_audio import BidirectionalAudio
+          from bidirectional import BidirectionalSession
+          calls=[]
+          class FakeAudio(BidirectionalAudio):
+              def start(self): calls.append((self.source,self.target))
+          sys.modules['bidirectional_audio'].BidirectionalAudio=FakeAudio
+          tree=ast.parse(Path('translator/main.py').read_text(encoding='utf8'))
+          fn=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='start')
+          env=dict(mode=S(get=lambda:'Reunión'),fields=[S(get=lambda k=k:k) for k in ['a','b','c','d']],inputs={'a':1,'b':2},outputs={'c':3,'d':4},speaker=S(get=lambda:'voice'),receive=lambda *a:None,report=lambda x:None,start_button=S(config=lambda **k:None))
+          exec(compile(ast.Module(body=[fn],type_ignores=[]),'main.py','exec'),env)
+          for mode in ['Reunión','Conversación']:
+              env['mode']=S(get=lambda:mode)
+              for target in ['English','Español']:
+                  env['target']=S(get=lambda:target)
+                  env['start']()
+          assert calls==[('es','en'),('en','es')]*2,calls
+          for src,dst in calls:
+              assert BidirectionalSession(None,src,dst).languages==(dst,src)
+          print('PASS manual selection reaches bidirectional audio in both modes')
+          PY
