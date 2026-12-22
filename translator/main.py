@@ -132,6 +132,12 @@ translate_button.pack(side="left")
 ttk.Button(writing,text="Importar TXT",command=import_text).pack(side="left")
 app = None
 def report(text):
+    if isinstance(text, Exception):
+        try:
+            from technical_log import record_error
+            record_error(text)
+        except OSError:
+            pass
     root.after(0,lambda: status.set(dictionary.get(str(text),str(text)) if ui_language.get()=="EN" else str(text)))
 def receive(source_text,translated):
     def display():
