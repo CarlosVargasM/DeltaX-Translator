@@ -1,0 +1,42 @@
+name: Step 7 task 58 model reuse
+on:
+  push:
+    paths: ['.github/workflows/step7-model-reuse.yml']
+  workflow_dispatch:
+jobs:
+  reuse:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          PYTHONPATH=translator python - <<'PY'
+          import sys,types
+          from contextlib import nullcontext
+          from unittest.mock import MagicMock
+          argos=types.ModuleType('argostranslate'); argos.package=MagicMock()
+          sys.modules['argostranslate']=argos
+          sys.modules['ctranslate2']=types.ModuleType('ctranslate2')
+          torch=types.ModuleType('torch'); torch.inference_mode=nullcontext
+          sys.modules['torch']=torch
+          t=types.ModuleType('transformers')
+          t.MarianTokenizer=MagicMock(); t.MarianMTModel=MagicMock()
+          tokenizer=t.MarianTokenizer.from_pretrained.return_value
+          tokenizer.return_value.to.return_value={}
+          tokenizer.decode.return_value='translated'
+          sys.modules['transformers']=t
+          from translation import Translation
+          from performance import MeasuredTranslation,Metrics
+          engine=Translation()
+          measured=MeasuredTranslation(engine,Metrics())
+          measured.warmup()
+          for i in range(10):
+              measured.translate('Hola','es','en')
+              measured.translate('Hello','en','es')
+          assert t.MarianTokenizer.from_pretrained.call_count==2
+          assert t.MarianMTModel.from_pretrained.call_count==2
+          assert set(engine.models)=={('es','en'),('en','es')}
+          print('PASS model cache reuse after warmup; model loading simulated')
+          PY
