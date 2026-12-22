@@ -23,6 +23,7 @@ class Session:
         self.echo_lock = RLock()
         self.last_output = {True: deque(maxlen=1), False: deque(maxlen=1)}
         self.replay_lock = RLock()
+        self.volume = 1.0
         self.last_played = {True: None, False: None}
         self.metrics = {True: deque(maxlen=1000), False: deque(maxlen=1000)}
 
@@ -96,12 +97,26 @@ class Session:
             self.on_error(exc)
             self.stop_event.set()
 
+    def set_volume(self, value):
+        value = float(value)
+        if not 0 <= value <= 1:
+            raise ValueError("Volume must be between zero and one")
+        with self.replay_lock:
+            self.volume = value
+
+    def _scaled(self, wave):
+        if self.volume == 1:
+            return wave
+        if isinstance(wave, (list, tuple)):
+            return [x * self.volume for x in wave]
+        return wave * self.volume
+
     def _deliver(self, wave, rate, outgoing):
         sink = self.send_audio if outgoing else self.receive_audio
         if sink is None:
             return
         with self.replay_lock:
-            sink(wave, rate)
+            sink(self._scaled(wave), rate)
             self.last_played[outgoing] = (deepcopy(wave), rate)
 
     def replay(self, outgoing=True):
@@ -112,7 +127,7 @@ class Session:
             if cached is None or sink is None:
                 return False
             wave, rate = cached
-            sink(deepcopy(wave), rate)
+            sink(self._scaled(deepcopy(wave)), rate)
             return True
 
     def stop(self):
