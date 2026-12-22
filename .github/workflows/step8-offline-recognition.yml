@@ -1,0 +1,43 @@
+name: Step 8 task 68 offline speech recognition
+on:
+  push:
+    paths: ['.github/workflows/step8-offline-recognition.yml']
+  workflow_dispatch:
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y espeak-ng libportaudio2
+          pip install faster-whisper scipy sounddevice
+          python -c "from faster_whisper import WhisperModel; WhisperModel('small',device='cpu',compute_type='int8')"
+          espeak-ng -v en-us -s 145 -w /tmp/english.wav "Good morning. This is a test of speech recognition."
+          espeak-ng -v es -s 145 -w /tmp/spanish.wav "Buenos días. Esta es una prueba de reconocimiento de voz."
+      - run: |
+          export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
+          PYTHONPATH=translator python - <<'PY'
+          import socket
+          from scipy.io.wavfile import read
+          from scipy.signal import resample_poly
+          from math import gcd
+          import numpy as np
+          from faster_whisper import WhisperModel
+          from recognition import Recognition
+          def deny(*args,**kwargs): raise RuntimeError('Network disabled for offline test')
+          socket.socket.connect=deny
+          socket.create_connection=deny
+          model=WhisperModel('small',device='cpu',compute_type='int8',local_files_only=True)
+          for lang,word,file in [('en','morning','english'),('es','días','spanish')]:
+              rate,audio=read('/tmp/'+file+'.wav')
+              d=gcd(rate,16000)
+              wave=resample_poly(audio.astype(np.float32)/32768,16000//d,rate//d)
+              text,detected=Recognition(language=lang,model=model).transcribe(wave)
+              assert word in text.lower(), (lang,text)
+              assert detected==lang
+              print(lang,text)
+          PY
