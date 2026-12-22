@@ -1,0 +1,54 @@
+name: Step 6 tasks 46 47 audio device selection
+on:
+  push:
+    paths: ['.github/workflows/step6-audio-devices.yml']
+  workflow_dispatch:
+jobs:
+  devices:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install numpy
+      - name: Task 46 device selection
+        shell: bash
+        run: |
+          python - <<'PY'
+          import sys,types
+          sys.path.insert(0,'translator')
+          sd=types.ModuleType('sounddevice')
+          sys.modules['sounddevice']=sd
+          devices=[dict(name=n,hostapi=0,max_input_channels=i,max_output_channels=o,default_samplerate=48000) for n,i,o in [('Mic',1,0),('Meeting capture',1,0),('Virtual output',0,2),('Speakers',0,2)]]
+          sd.query_hostapis=lambda:[dict(name='WASAPI')]
+          sd.query_devices=lambda device=None,kind=None:devices if device is None else devices[device]
+          checks=[]
+          sd.check_input_settings=lambda **kw:checks.append(('input',kw['device']))
+          sd.check_output_settings=lambda **kw:checks.append(('output',kw['device']))
+          from routing import Routing,endpoints
+          assert [d['id'] for d in endpoints()]==[0,1,2,3]
+          r=Routing(0,1,2,3)
+          assert checks==[('input',0),('input',1),('output',2)]
+          for args in [(0,0,2,3),(0,1,2,2)]:
+              try: Routing(*args)
+              except ValueError: pass
+              else: raise AssertionError('Invalid routing accepted')
+          print('PASS task 46 simulated endpoint selection')
+          PY
+      - name: Task 47 Bluetooth and USB enumeration
+        if: always()
+        shell: bash
+        run: |
+          python - <<'PY'
+          import sys,types
+          sys.path.insert(0,'translator')
+          sd=types.ModuleType('sounddevice')
+          sys.modules['sounddevice']=sd
+          sd.query_hostapis=lambda:[dict(name='WASAPI')]
+          sd.query_devices=lambda:[dict(name=n,hostapi=0,max_input_channels=i,max_output_channels=o,default_samplerate=48000) for n,i,o in [('USB microphone',1,0),('Bluetooth headphones',0,2),('USB headset',1,2)]]
+          from routing import endpoints
+          e=endpoints()
+          assert [(d['name'],d['input'],d['output']) for d in e]==[('USB microphone',1,0),('Bluetooth headphones',0,2),('USB headset',1,2)]
+          print('PASS task 47 simulated Bluetooth and USB enumeration; physical hardware not tested')
+          PY
