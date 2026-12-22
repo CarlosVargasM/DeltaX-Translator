@@ -1,0 +1,34 @@
+name: Step 7 task 60 queue bounds
+on:
+  push:
+    paths: ['.github/workflows/step7-queue-bounds.yml']
+  workflow_dispatch:
+jobs:
+  queue:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          PYTHONPATH=translator python - <<'PY'
+          from session import Session
+          from queue import Queue
+          from threading import Thread,Event
+          s=Session(None,None,None,None,lambda *a:None,lambda *a:None,lambda *a:None)
+          q=Queue(maxsize=2)
+          assert s._enqueue(q,1) and s._enqueue(q,2)
+          done=Event()
+          def push():
+              assert s._enqueue(q,3)
+              done.set()
+          t=Thread(target=push); t.start()
+          assert not done.wait(.2) and q.qsize()==2
+          assert q.get()==1 and done.wait(2)
+          t.join(2)
+          assert [q.get(),q.get()]==[2,3]
+          q.put(4);q.put(5)
+          result=[]
+          t=Thread(target=lambda:result.append(s._enqueue(q,6)))
+          t.start();s.stop_event.set();t.join(2)
+          assert result==[False] and q.qsize()==2
+          print('Bounded FIFO, backpressure and cancellation verified')
+          PY
