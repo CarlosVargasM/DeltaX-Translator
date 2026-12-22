@@ -3,6 +3,10 @@ package com.deltax.translator
 import android.content.Context
 import android.widget.*
 import android.view.View
+import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.graphics.Typeface
+import android.util.Base64
 
 class RestartScreen(context: Context, private val onAction: (String, RestartSession) -> Unit) : ScrollView(context) {
     private val panel = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(24,24,24,24) }
@@ -18,8 +22,17 @@ class RestartScreen(context: Context, private val onAction: (String, RestartSess
     private val modeLabels = listOf("Escritura","Conversación","Discurso","Reunión")
     private val languageLabels = listOf("Español","Inglés","Quechua","Náhuatl","Criollo haitiano")
     init {
+        setBackgroundColor(Color.parseColor("#FAF9F1"))
         addView(panel)
-        panel.addView(TextView(context).apply { text = "DeltaX Translator"; textSize = 26f })
+        val logo = ImageView(context).apply {
+            adjustViewBounds = true
+            contentDescription = "DeltaX"
+            val bytes = context.assets.open("deltax-logo.jpg.b64").use { Base64.decode(it.readBytes(), Base64.DEFAULT) }
+            setImageBitmap(BitmapFactory.decodeByteArray(bytes,0,bytes.size))
+            maxHeight = (100 * resources.displayMetrics.density).toInt()
+        }
+        panel.addView(logo)
+        panel.addView(TextView(context).apply { text = "DeltaX Translator"; textSize = 26f; setTextColor(Color.parseColor("#23372A")); typeface = Typeface.create("sans-serif",Typeface.BOLD) })
         fun configure(spinner: Spinner, values: List<String>) {
             spinner.adapter = ArrayAdapter(context, android.R.layout.simple_spinner_dropdown_item, values)
             panel.addView(spinner)
@@ -42,6 +55,8 @@ class RestartScreen(context: Context, private val onAction: (String, RestartSess
         for ((label,action) in listOf("Iniciar / traducir" to "start","Pausar" to "pause","Reanudar" to "resume","Detener" to "stop","Reproducir traducción" to "play")) {
             panel.addView(Button(context).apply {
                 text = label
+                setTextColor(Color.WHITE)
+                backgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#243A2D"))
                 setOnClickListener {
                     val selected = session.copy(mode=when(modes.selectedItemPosition) { 0 -> RestartMode.WRITING; 1 -> RestartMode.CONVERSATION; 2 -> if(discourseType.selectedItemPosition == 0) RestartMode.LIVE_DISCOURSE else RestartMode.PREPARED_DISCOURSE; else -> RestartMode.MEETING },source=RestartLanguage.values()[source.selectedItemPosition],target=RestartLanguage.values()[target.selectedItemPosition],original=original.text.toString())
                     if (action == "start" && !selected.supported) status.text = "Combinación no validada para este modo"
