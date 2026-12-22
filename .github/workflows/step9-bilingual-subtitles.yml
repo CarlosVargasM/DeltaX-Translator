@@ -1,0 +1,37 @@
+name: Step 9 task 76 bilingual subtitles
+on:
+  push:
+    paths: ['.github/workflows/step9-bilingual-subtitles.yml']
+  workflow_dispatch:
+jobs:
+  subtitles:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          PYTHONPATH=translator python - <<'PY'
+          import asyncio,json,os
+          from bidirectional import BidirectionalSession
+          os.environ['OPENAI_API_KEY']='synthetic'
+          class WS:
+              async def __aenter__(self): return self
+              async def __aexit__(self,*a): pass
+              async def send(self,data): pass
+              async def __aiter__(self):
+                  for kind,delta in [('session.input_transcript.delta','original'),('session.output_transcript.delta','translated'),('session.closed','')]:
+                      yield json.dumps({'type':kind,'delta':delta})
+          async def source():
+              if False: yield b''
+          seen=[]
+          def callback(kind,i):
+              async def emit(value): seen.append((kind,i,value))
+              return emit
+          async def main():
+              await BidirectionalSession(lambda *a,**kw:WS()).run([source(),source()],[callback('audio',i) for i in range(2)],[callback('translated',i) for i in range(2)],originals=[callback('original',i) for i in range(2)])
+          asyncio.run(main())
+          assert sorted(seen)==sorted([(kind,i,kind) for kind in ['original','translated'] for i in range(2)]),seen
+          print('PASS separate subtitle events; simulated protocol')
+          PY
