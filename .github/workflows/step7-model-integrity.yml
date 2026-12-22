@@ -1,0 +1,34 @@
+name: Step 7 task 65 model integrity
+on:
+  push:
+    paths: ['.github/workflows/step7-model-integrity.yml']
+  workflow_dispatch:
+jobs:
+  integrity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          PYTHONPATH=translator python - <<'PY'
+          import sys,types
+          from unittest.mock import MagicMock
+          from pickle import UnpicklingError
+          for name in ['argostranslate','ctranslate2','transformers','torch']:
+              sys.modules[name]=types.ModuleType(name)
+          sys.modules['argostranslate'].package=MagicMock()
+          t=sys.modules['transformers']
+          t.MarianTokenizer=MagicMock()
+          t.MarianMTModel=MagicMock()
+          from translation import Translation
+          for error in [OSError('missing weights'),ValueError('invalid model'),UnpicklingError('corrupt weights')]:
+              engine=Translation()
+              engine._translate_argos=MagicMock(return_value='fallback')
+              t.MarianMTModel.from_pretrained.side_effect=error
+              assert engine.translate('Hola','es','en')=='fallback'
+              assert ('es','en') not in engine.models
+              engine._translate_argos.assert_called_once_with('Hola','es','en')
+          print('PASS rejected failed model loads and did not cache invalid models; simulated corruption')
+          PY
