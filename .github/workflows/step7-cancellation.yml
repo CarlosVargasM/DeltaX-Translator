@@ -1,0 +1,42 @@
+name: Step 7 task 61 cancellation timeout
+on:
+  push:
+    paths: ['.github/workflows/step7-cancellation.yml']
+  workflow_dispatch:
+jobs:
+  cancellation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          PYTHONPATH=translator python - <<'PY'
+          import asyncio,sys,types,threading
+          from unittest.mock import MagicMock
+          sys.modules['sounddevice']=types.ModuleType('sounddevice')
+          for name in ['websockets','websockets.asyncio','websockets.asyncio.client']:
+              sys.modules[name]=types.ModuleType(name)
+          sys.modules['websockets.asyncio.client'].connect=MagicMock()
+          from bidirectional_audio import BidirectionalAudio
+          a=BidirectionalAudio([0,1],[2,3],lambda *a:None,lambda *a:None)
+          ready=threading.Event(); cancelled=threading.Event()
+          async def work():
+              a.loop=asyncio.get_running_loop()
+              a.task=asyncio.current_task()
+              ready.set()
+              try: await asyncio.Event().wait()
+              finally: cancelled.set()
+          a._run=work
+          a.thread=threading.Thread(target=a._worker,daemon=True)
+          a.thread.start()
+          assert ready.wait(3)
+          a.stop()
+          assert cancelled.is_set() and not a.thread.is_alive()
+          a.thread=MagicMock()
+          a.loop=None
+          a.stop()
+          a.thread.join.assert_called_once_with(timeout=5)
+          print('PASS realtime task cancellation and bounded thread join; physical audio not tested')
+          PY
