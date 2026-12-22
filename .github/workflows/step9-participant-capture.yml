@@ -1,0 +1,38 @@
+name: Step 9 task 73 participant capture
+on:
+  push:
+    paths: ['.github/workflows/step9-participant-capture.yml']
+  workflow_dispatch:
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          PYTHONPATH=translator python - <<'PY'
+          import asyncio,sys,types
+          from contextlib import contextmanager
+          sd=types.ModuleType('sounddevice')
+          class Stream:
+              def __init__(self,device): self.device=device
+              def read(self,n): return bytes([self.device,0])*n,False
+          @contextmanager
+          def stream(device,**kw): yield Stream(device)
+          sd.RawInputStream=sd.RawOutputStream=stream
+          sys.modules['sounddevice']=sd
+          for n in ['websockets','websockets.asyncio','websockets.asyncio.client']:
+              sys.modules[n]=types.ModuleType(n)
+          sys.modules['websockets.asyncio.client'].connect=None
+          import bidirectional_audio as b
+          class Session:
+              def __init__(self,*a): pass
+              async def run(self,sources,sinks,transcripts):
+                  assert await anext(sources[1])==bytes([7,0])*2400
+                  assert await anext(sources[0])==bytes([3,0])*2400
+          b.BidirectionalSession=Session
+          asyncio.run(b.BidirectionalAudio([3,7],[8,9],lambda *a:None,lambda *a:None)._run())
+          print('PASS participant PCM capture from designated input; simulated hardware')
+          PY
