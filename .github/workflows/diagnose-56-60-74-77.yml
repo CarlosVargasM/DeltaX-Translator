@@ -1,0 +1,125 @@
+name: Diagnose failed tasks 56 60 74 77
+on:
+  push:
+    paths: ['.github/workflows/diagnose-56-60-74-77.yml']
+  workflow_dispatch:
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install numpy scipy
+      - name: step7-latency-stages.yml
+        if: always()
+        run: |
+          PYTHONPATH=translator python -u - <<'PY'
+          import performance as p
+          from unittest.mock import patch
+          m=p.Metrics()
+          class Engine:
+              def translate(self,*a): return 'hello'
+              def synthesize(self,*a): return [1],24000
+              def send(self,*a): return None
+          e=Engine()
+          with patch.object(p,'perf_counter',side_effect=[0,.02,1,1.03,2,2.04]):
+              assert p.MeasuredTranslation(e,m).translate('hola','es','en')=='hello'
+              assert p.MeasuredVoice(e,m).synthesize('hello','en')==([1],24000)
+              p.MeasuredRouting(e,m).send([1],24000)
+          stats=m.snapshot()
+          for key,expected in [('translation',20),('synthesis',30),('audio_output_including_playback',40)]:
+              assert abs(stats[key]['last_ms']-expected)<.001
+          for _ in range(2000):
+              with m.measure('overhead'): pass
+          assert m.snapshot()['overhead']['count']==1000
+          print(stats)
+          print('Stage timing accounting and bounded history verified; timings above are simulated')
+          PY
+      - name: step7-queue-bounds.yml
+        if: always()
+        run: |
+          PYTHONPATH=translator python -u - <<'PY'
+          from session import Session
+          from queue import Queue
+          from threading import Thread,Event
+          s=Session(None,None,None,None,lambda *a:None,lambda *a:None,lambda *a:None)
+          q=Queue(maxsize=2)
+          assert s._enqueue(q,1) and s._enqueue(q,2)
+          done=Event()
+          def push():
+              assert s._enqueue(q,3)
+              done.set()
+          t=Thread(target=push); t.start()
+          assert not done.wait(.2) and q.qsize()==2
+          assert q.get()==1 and done.wait(2)
+          t.join(2)
+          assert [q.get(),q.get()]==[2,3]
+          q.put(4);q.put(5)
+          result=[]
+          t=Thread(target=lambda:result.append(s._enqueue(q,6)))
+          t.start();s.stop_event.set();t.join(2)
+          assert result==[False] and q.qsize()==2
+          print('Bounded FIFO, backpressure and cancellation verified')
+          PY
+      - name: step9-virtual-microphone.yml
+        if: always()
+        run: |
+          PYTHONPATH=translator python -u - <<'PY'
+          import sys,types,numpy as np
+          from meeting_setup import meeting_profile
+          from session import Session
+          devices=[]
+          for i,name,inp,out in [(0,'Physical mic',1,0),(1,'Physical speaker',0,2),(2,'CABLE-A Input',0,2),(3,'CABLE-A Output',1,0),(4,'CABLE-B Input',0,2),(5,'CABLE-B Output',1,0)]:
+              devices.append(dict(id=i,name=name,host='WASAPI',input=inp,output=out,rate=24000))
+          profile=meeting_profile(devices,0,1)
+          assert profile['mic']=='CABLE-A Output'
+          assert profile['ids']==[0,5,2,1]
+          buffers={}
+          class Stream:
+              def __init__(self,device,**kw): self.device=device
+              def __enter__(self): return self
+              def __exit__(self,*a): pass
+              def write(self,w): buffers[self.device]=w.copy()
+          sd=types.SimpleNamespace(query_devices=lambda *a:{'default_samplerate':24000,'max_output_channels':2},check_input_settings=lambda **k:None,check_output_settings=lambda **k:None,OutputStream=Stream)
+          sys.modules['sounddevice']=sd
+          from routing import Routing
+          route=Routing(*profile['ids'])
+          s=Session(None,None,None,None,route.send,lambda *a:None,lambda e:None)
+          translated=np.array([.25,-.5],dtype=np.float32)
+          s._deliver(translated,24000,True)
+          assert set(buffers)=={2}
+          assert np.array_equal(buffers[2],np.repeat(translated[:,None],2,axis=1))
+          print('Translated PCM reaches configured virtual cable input; driver and meeting microphone capture are simulated')
+          PY
+      - name: step9-automatic-operation.yml
+        if: always()
+        run: |
+          PYTHONPATH=translator python -u - <<'PY'
+          from session import Session
+          from threading import Event
+          class Recognizer:
+              def listen(self,input_device,stop):
+                  for n in range(5):
+                      yield (str(n),'es')
+                  stop.wait(5)
+          class Translator:
+              def translate(self,text,source,target):
+                  assert (source,target)==('es','en')
+                  return 'translated '+text
+          class Voice:
+              def synthesize(self,text,lang): return [int(text.split()[-1])],24000
+          outputs=[]; transcripts=[]; errors=[]; done=Event()
+          def send(w,r):
+              outputs.append(w[0])
+              if len(outputs)==5: done.set()
+          s=Session(Recognizer(),None,Translator(),Voice(),send,lambda a,b:transcripts.append((a,b)),errors.append)
+          s.start(0,None)
+          try:
+              assert done.wait(5)
+              assert outputs==list(range(5)) and len(transcripts)==5 and not errors
+          finally:
+              s.stop()
+          print('Five utterances automatically processed after one start; recognition, translation and synthesis simulated')
+          PY
