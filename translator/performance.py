@@ -1,5 +1,5 @@
 """Measure actual processing latency and reuse loaded models."""
-from collections import defaultdict
+from collections import defaultdict, deque
 from threading import RLock
 from time import perf_counter
 from contextlib import contextmanager
@@ -7,7 +7,7 @@ from statistics import median
 
 class Metrics:
     def __init__(self):
-        self.samples = defaultdict(list)
+        self.samples = defaultdict(lambda: deque(maxlen=1000))
         self.lock = RLock()
 
     @contextmanager
