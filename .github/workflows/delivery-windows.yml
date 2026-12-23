@@ -1,0 +1,27 @@
+name: Delivery Windows
+on:
+  push:
+    paths:
+      - '.github/workflows/delivery-windows.yml'
+  workflow_dispatch:
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - run: python -m pip install pip==24.0
+      - run: python -m pip install -r translator/requirements.txt scipy
+      - run: python -c "from rvc_python.infer import RVCInference; print('RVC import OK')"
+      - run: python -m compileall -q translator
+      - run: python -c "import sys; sys.path.insert(0,'translator'); import application, session, routing, recognition; print('Runtime imports OK')"
+      - run: pip install pyinstaller
+      - run: pyinstaller --noconfirm --onedir --windowed --name DeltaX-Translator --collect-all faster_whisper --collect-all argostranslate --collect-all piper --collect-all transformers --collect-all qwen_tts --collect-all rvc_python translator/main.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DeltaX-Translator-Windows-Delivery
+          retention-days: 7
+          path: dist/DeltaX-Translator/
+          if-no-files-found: error
