@@ -6,6 +6,10 @@ on:
 jobs:
   permissions:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [34, 35]
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
@@ -23,14 +27,16 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: ${{ matrix.api }}
           arch: x86_64
-          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -no-snapshot
           emulator-boot-timeout: 900
           script: |
             adb install -r android/app/build/outputs/apk/debug/app-debug.apk
             adb shell pm revoke com.deltax.translator android.permission.RECORD_AUDIO
             adb shell am start -W -n com.deltax.translator/.RestartActivity
+            python3 android/tests/restart_ui_entry.py
             python - <<'PY'
             import subprocess as s, xml.etree.ElementTree as E, re, time
             def adb(*args): return s.check_output(['adb',*args],text=True)
@@ -49,7 +55,6 @@ jobs:
                 raise AssertionError('UI control not found')
             tap(lambda n:n.get('text')=='Escritura')
             tap(lambda n:n.get('text')=='Conversación')
-            adb('shell','input','swipe','300','850','300','300','400')
             tap(lambda n:n.get('text','').lower()=='iniciar / traducir')
             tap(lambda n:n.get('resource-id','').endswith('permission_deny_button'))
             assert adb('shell','pidof','com.deltax.translator').strip()
