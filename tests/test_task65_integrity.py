@@ -2,7 +2,7 @@ import hashlib
 import tempfile
 import unittest
 from pathlib import Path
-from translator.local_models import inspect_models
+from translator.local_models import inspect_models, require_files
 
 class Integrity(unittest.TestCase):
     def test_integrity(self):
@@ -23,4 +23,17 @@ class Integrity(unittest.TestCase):
                     else: p.write_bytes(data)
                     self.assertEqual(inspect_models(d,manifest,checks)["model"],dict(available=available,missing=missing,corrupt=corrupt))
                     print("PASS",label)
+    def test_loader_guard(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)/"model.bin"
+            p.write_bytes(b"valid")
+            checks={str(p):hashlib.sha256(b"valid").hexdigest()}
+            require_files([p], checks)
+            p.write_bytes(b"invalid")
+            with self.assertRaises(ValueError):
+                require_files([p], checks)
+            p.write_bytes(b"")
+            with self.assertRaises(ValueError):
+                require_files([p])
+            print("PASS loader guard")
 if __name__=="__main__": unittest.main()
