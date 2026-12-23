@@ -1,4 +1,5 @@
 """Local bidirectional translation using Argos/CTranslate2."""
+from local_models import verified_model_source
 from threading import RLock
 from argostranslate import package
 import ctranslate2
@@ -32,8 +33,8 @@ class Translation:
                 if pair not in self.models:
                     name = f'Helsinki-NLP/opus-mt-{source}-{target}'
                     try:
-                        tokenizer = MarianTokenizer.from_pretrained(name)
-                        engine = MarianMTModel.from_pretrained(name).to(self.device).eval()
+                        tokenizer = MarianTokenizer.from_pretrained(verified_model_source(name))
+                        engine = MarianMTModel.from_pretrained(verified_model_source(name)).to(self.device).eval()
                         self.models[pair] = (tokenizer, engine)
                     except (OSError, ValueError, UnpicklingError) as exc:
                         import logging
@@ -53,8 +54,8 @@ class Translation:
         key = ("nllb", source)
         name = "facebook/nllb-200-distilled-600M"
         if key not in self.models:
-            tokenizer = AutoTokenizer.from_pretrained(name, src_lang=codes[source])
-            engine = AutoModelForSeq2SeqLM.from_pretrained(name).to(self.device).eval()
+            tokenizer = AutoTokenizer.from_pretrained(verified_model_source(name), src_lang=codes[source])
+            engine = AutoModelForSeq2SeqLM.from_pretrained(verified_model_source(name)).to(self.device).eval()
             self.models[key] = (tokenizer, engine)
         tokenizer, engine = self.models[key]
         inputs = tokenizer(text, return_tensors="pt", truncation=True, max_length=512).to(self.device)
