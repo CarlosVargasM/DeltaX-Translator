@@ -1,4 +1,5 @@
 """Local ONNX Piper voice synthesis."""
+from local_models import verified_model_source
 from threading import RLock
 import numpy as np
 from huggingface_hub import hf_hub_download
@@ -37,7 +38,7 @@ class SelectedVoice:
                 code = {"qu": "quy", "ht": "hat"}[language]
                 if code not in self.mms:
                     name = "facebook/mms-tts-" + code
-                    self.mms[code] = (AutoTokenizer.from_pretrained(name), VitsModel.from_pretrained(name).eval())
+                    self.mms[code] = (AutoTokenizer.from_pretrained(verified_model_source(name)), VitsModel.from_pretrained(verified_model_source(name)).eval())
                 tokenizer, model = self.mms[code]
                 with torch.inference_mode():
                     wave = model(**tokenizer(text, return_tensors="pt")).waveform
@@ -50,7 +51,7 @@ class SelectedVoice:
                 design = self.speaker == 'Scottish Gentleman'
                 kind = '1.7B-VoiceDesign' if design else '0.6B-CustomVoice'
                 if kind not in self.qwen:
-                    self.qwen[kind] = Qwen3TTSModel.from_pretrained('Qwen/Qwen3-TTS-12Hz-'+kind, device_map='cpu', dtype=torch.float32, attn_implementation='eager')
+                    self.qwen[kind] = Qwen3TTSModel.from_pretrained(verified_model_source('Qwen/Qwen3-TTS-12Hz-'+kind), device_map='cpu', dtype=torch.float32, attn_implementation='eager')
                 lang = 'English' if language == 'en' else 'Spanish'
                 if design:
                     waves, rate = self.qwen[kind].generate_voice_design(text=text,language=lang,instruct='Mature male deep baritone, measured elegant delivery, Scottish accent when speaking English.')
