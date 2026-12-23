@@ -1,4 +1,5 @@
 """Local microphone capture and automatic speech segmentation."""
+from local_models import verified_model_source
 import queue
 from math import gcd
 from scipy.signal import resample_poly
@@ -12,7 +13,7 @@ class Recognition:
         self.audio_filter = None
         self.device = device
         self.mms = None
-        self.model = model or WhisperModel("small", device=device, compute_type="int8")
+        self.model = model or WhisperModel(verified_model_source("small"), device=device, compute_type="int8")
 
     def _transcribe_mms(self, audio):
         import torch
@@ -20,7 +21,7 @@ class Recognition:
         code = {'qu': 'quy', 'na': 'nhn', 'ht': 'hat'}[self.language]
         if self.mms is None:
             name = 'facebook/mms-1b-all'
-            self.mms = (AutoProcessor.from_pretrained(name), Wav2Vec2ForCTC.from_pretrained(name).to(self.device).eval())
+            self.mms = (AutoProcessor.from_pretrained(verified_model_source(name)), Wav2Vec2ForCTC.from_pretrained(verified_model_source(name)).to(self.device).eval())
         processor, model = self.mms
         processor.tokenizer.set_target_lang(code)
         model.load_adapter(code)
