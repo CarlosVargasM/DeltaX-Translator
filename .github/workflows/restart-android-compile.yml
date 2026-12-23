@@ -44,7 +44,7 @@ jobs:
             adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' || true
             cat /tmp/deltax-ui.xml
             python3 android/tests/restart_ui_entry.py
-            adb shell media volume --stream 3 --set 10
+            adb shell cmd media_session volume --stream 3 --set 10 || echo 'Volume command unavailable; physical volume validation remains pending'
             adb shell dumpsys audio | grep -A 12 STREAM_MUSIC || true
             python3 android/tests/restart_ui_smoke.py
             adb logcat -d -s AndroidRuntime:E > /tmp/deltax-crash.txt
