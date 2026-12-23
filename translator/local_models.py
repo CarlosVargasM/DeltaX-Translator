@@ -22,3 +22,13 @@ def inspect_models(root, manifests, checksums=None):
                     corrupt.append(relative)
         result[name] = {"available": not missing and not corrupt, "missing": missing, **({"corrupt": corrupt} if checksums else {})}
     return result
+
+def require_files(paths, checksums=None):
+    """Reject missing, empty or checksum-mismatched files before loading."""
+    for value in paths:
+        path = Path(value)
+        expected = (checksums or {}).get(str(path))
+        result = inspect_models(path.parent, {"model": [path.name]},
+                                {path.name: expected} if expected else None)["model"]
+        if not result["available"]:
+            raise ValueError("Invalid local model file: " + str(path))
