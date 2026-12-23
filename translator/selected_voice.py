@@ -61,6 +61,8 @@ class SelectedVoice:
             if path not in self.models:
                 model = hf_hub_download("rhasspy/piper-voices", path+".onnx")
                 config = hf_hub_download("rhasspy/piper-voices", path+".onnx.json")
+                from local_models import require_files
+                require_files([model, config])
                 self.models[path] = PiperVoice.load(model, config_path=config)
             chunks = list(self.models[path].synthesize(text))
             return np.concatenate([c.audio_float_array for c in chunks]), chunks[0].sample_rate
@@ -86,6 +88,8 @@ class SelectedVoice:
             self.speaker = previous
         key = (str(model.resolve()), str(index.resolve()))
         if key not in self.rvc:
+            from local_models import require_files
+            require_files([model, index])
             engine = RVCInference(device=self.device)
             engine.load_model(key[0], index_path=key[1])
             self.rvc[key] = engine
