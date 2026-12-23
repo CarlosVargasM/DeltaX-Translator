@@ -1,0 +1,14 @@
+name: Task 65 SHA256 integrity
+on:
+  push:
+    paths: ['.github/workflows/task65-integrity.yml','tests/test_task65_integrity.py','translator/local_models.py']
+  workflow_dispatch:
+jobs:
+  integrity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m unittest discover -s tests -p test_task65_integrity.py -v
