@@ -41,12 +41,9 @@ jobs:
             adb shell pidof com.deltax.translator
             adb shell uiautomator dump /sdcard/deltax-ui.xml
             adb pull /sdcard/deltax-ui.xml /tmp/deltax-ui.xml
-            grep -q Comenzar /tmp/deltax-ui.xml
-            python3 -c 'import xml.etree.ElementTree as E,re,subprocess; n=next(n for n in E.parse("/tmp/deltax-ui.xml").iter("node") if n.get("text")=="Comenzar"); a,b,c,d=map(int,re.findall(r"\d+",n.get("bounds"))); subprocess.check_call(["adb","shell","input","tap",str((a+c)//2),str((b+d)//2)])'
-            sleep 2
-            adb shell uiautomator dump /sdcard/deltax-ui.xml
-            adb pull /sdcard/deltax-ui.xml /tmp/deltax-ui.xml
-            grep -q Escritura /tmp/deltax-ui.xml
+            adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' || true
+            cat /tmp/deltax-ui.xml
+            python3 android/tests/restart_ui_entry.py
             adb shell media volume --stream 3 --set 10
             adb shell dumpsys audio | grep -A 12 STREAM_MUSIC || true
             python3 android/tests/restart_ui_smoke.py
