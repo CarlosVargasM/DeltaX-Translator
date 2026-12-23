@@ -1,4 +1,5 @@
 """Local voice cloning. Reference audio stays on the user's computer."""
+from local_models import verified_model_source
 from pathlib import Path
 from threading import RLock
 import numpy as np
@@ -12,7 +13,7 @@ class Voice:
         self.lock = RLock()
         self.prompt = None
         self.model = Qwen3TTSModel.from_pretrained(
-            "Qwen/Qwen3-TTS-12Hz-0.6B-Base",
+            verified_model_source("Qwen/Qwen3-TTS-12Hz-0.6B-Base"),
             device_map=device,
             dtype=torch.float32 if device == "cpu" else torch.bfloat16,
             attn_implementation="eager")
