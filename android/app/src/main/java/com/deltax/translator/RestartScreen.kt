@@ -9,20 +9,22 @@ import android.graphics.Typeface
 import android.util.Base64
 
 class RestartScreen(context: Context, private val onAction: (String, RestartSession) -> Unit) : ScrollView(context) {
-    private val panel = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(24,24,24,24) }
+    private val panel = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16),dp(12),dp(16),dp(16)) }
     private val modes = Spinner(context)
     private val discourseOptions = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
     private val discourseType = Spinner(context)
     private val source = Spinner(context)
     private val target = Spinner(context)
-    private val original = EditText(context).apply { hint = "Texto original o discurso preparado"; minLines = 5; gravity = android.view.Gravity.TOP }
-    private val translated = TextView(context).apply { text = "Traducción"; setTextIsSelectable(true); minLines = 4 }
+    private val original = EditText(context).apply { hint = "Texto original o discurso preparado"; minLines = 3; maxLines = 5; gravity = android.view.Gravity.TOP }
+    private val translated = TextView(context).apply { text = "Traducción"; setTextIsSelectable(true); minLines = 3 }
     private val status = TextView(context).apply { text = "Listo" }
     private var session = RestartSession()
     private val modeLabels = listOf("Escritura","Conversación","Discurso","Reunión")
     private val languageLabels = listOf("Español","Inglés","Quechua","Náhuatl","Criollo haitiano")
+    private fun dp(value: Int) = (value * resources.displayMetrics.density + 0.5f).toInt()
     init {
         setBackgroundColor(Color.parseColor("#FAF9F1"))
+        isFillViewport = true
         addView(panel)
         val logo = ImageView(context).apply {
             adjustViewBounds = true
@@ -52,9 +54,17 @@ class RestartScreen(context: Context, private val onAction: (String, RestartSess
         panel.addView(status)
         panel.addView(original)
         panel.addView(translated)
+        var controls = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+        panel.addView(controls)
+        var index = 0
         for ((label,action) in listOf("Iniciar / traducir" to "start","Pausar" to "pause","Reanudar" to "resume","Detener" to "stop","Reproducir traducción" to "play")) {
-            panel.addView(Button(context).apply {
+            if (index == 2 || index == 4) { controls = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }; panel.addView(controls) }
+            index++
+            controls.addView(Button(context).apply {
                 text = label
+                isAllCaps = false
+                minHeight = dp(48)
+                textSize = 14f
                 setTextColor(Color.WHITE)
                 backgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#243A2D"))
                 setOnClickListener {
@@ -62,8 +72,9 @@ class RestartScreen(context: Context, private val onAction: (String, RestartSess
                     if (action == "start" && !selected.supported) status.text = "Combinación no validada para este modo"
                     else onAction(action,selected)
                 }
-            })
+            }, LinearLayout.LayoutParams(0, dp(56), 1f).apply { setMargins(dp(4),dp(2),dp(4),dp(2)) })
         }
+        original.setOnFocusChangeListener { _, focused -> if (focused) original.post { original.requestRectangleOnScreen(android.graphics.Rect(0,0,original.width,original.height),false) } }
     }
     fun setImportedText(value: String) { modes.setSelection(2); discourseType.setSelection(1); original.setText(value) }
     fun render(value: RestartSession) {
