@@ -20,7 +20,7 @@ class RestartScreen(context: Context, private val onAction: (String, RestartSess
     private val status = TextView(context).apply { text = "Listo" }
     private var session = RestartSession()
     private val modeLabels = listOf("Escritura","Conversación","Discurso","Reunión")
-    private val languageLabels = listOf("Español","Inglés","Quechua","Náhuatl","Criollo haitiano")
+    private val languageLabels = listOf("🇪🇸","🇬🇧","🇵🇪","🇸🇻","🇭🇹")
     private fun dp(value: Int) = (value * resources.displayMetrics.density + 0.5f).toInt()
     init {
         setBackgroundColor(Color.parseColor("#FAF9F1"))
@@ -48,8 +48,13 @@ class RestartScreen(context: Context, private val onAction: (String, RestartSess
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) { discourseOptions.visibility = if(position == 2) View.VISIBLE else View.GONE }
             override fun onNothingSelected(parent: AdapterView<*>?) {}
         }
-        configure(source,languageLabels)
-        configure(target,languageLabels)
+        val languages = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
+        for (spinner in listOf(source,target)) {
+            spinner.adapter = ArrayAdapter(context, android.R.layout.simple_spinner_dropdown_item, languageLabels)
+            spinner.contentDescription = if (spinner === source) "Idioma original" else "Idioma de traducción"
+            languages.addView(spinner, LinearLayout.LayoutParams(0,dp(48),1f))
+        }
+        panel.addView(languages)
         target.setSelection(1)
         panel.addView(status)
         panel.addView(original)
