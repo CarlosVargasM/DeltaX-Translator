@@ -16,7 +16,8 @@ class ImportTest(unittest.TestCase):
         dialog = Mock()
         tree = ast.parse(Path(__file__).with_name("main.py").read_text(encoding="utf-8"))
         fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "import_text")
-        scope = dict(original=original, report=report, filedialog=dialog)
+        engine = Mock()
+        scope = dict(original=original, report=report, filedialog=dialog, written_engine=engine)
         exec(compile(ast.Module(body=[fn], type_ignores=[]), "main.py", "exec"), scope)
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "speech.txt"
@@ -26,6 +27,7 @@ class ImportTest(unittest.TestCase):
             scope["import_text"]()
             self.assertEqual(original.get("1.0", "end-1c"), value)
             report.assert_not_called()
+            engine.reset_context.assert_called_once_with()
             dialog.askopenfilename.return_value = ""
             scope["import_text"]()
             self.assertEqual(original.get("1.0", "end-1c"), value)

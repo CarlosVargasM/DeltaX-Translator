@@ -8,7 +8,7 @@ const columns=['País',...Object.values(config.labels)];
 for(const label of columns){const th=document.createElement('th');th.textContent=label;headers.append(th);}
 function render(){
  tbody.replaceChildren();
- for(const r of results.slice(0,500)){const tr=document.createElement('tr');for(const v of [country.value,...keys.map(k=>r[k])]){const td=document.createElement('td');td.textContent=v==null?'Sin dato':typeof v==='number'?v.toLocaleString('es',{maximumFractionDigits:4}):v;tr.append(td);}tbody.append(tr);}
+ for(const r of results){const tr=document.createElement('tr');for(const v of [country.value,...keys.map(k=>r[k])]){const td=document.createElement('td');td.textContent=v==null?'Sin dato':typeof v==='number'?v.toLocaleString('es',{maximumFractionDigits:4}):v;tr.append(td);}tbody.append(tr);}
  download.disabled=!results.length;
 }
 function clear(){revision++;inputs=[];results=[];status.textContent='';render();}
