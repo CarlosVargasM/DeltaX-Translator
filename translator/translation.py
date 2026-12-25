@@ -62,10 +62,10 @@ class Translation:
         capacity = 512 - tokenizer.num_special_tokens_to_add(pair=False)
         parts = []
         for start in range(0, len(ids), capacity):
-            inputs = tokenizer.prepare_for_model(ids[start:start+capacity], return_tensors="pt", add_special_tokens=True, return_attention_mask=True).to(self.device)
+            inputs = tokenizer.prepare_for_model(ids[start:start+capacity], return_tensors="pt", add_special_tokens=True, return_attention_mask=True, prepend_batch_axis=True).to(self.device)
             with torch.inference_mode():
                 output = engine.generate(**inputs, forced_bos_token_id=tokenizer.convert_tokens_to_ids(codes[target]), max_new_tokens=512)
-            if output.shape[-1] >= 513 and output[0][-1].item() != tokenizer.eos_token_id:
+            if output.shape[-1] >= 513:
                 raise ValueError("Incomplete translation: model output capacity reached")
             parts.append(tokenizer.decode(output[0], skip_special_tokens=True))
         return " ".join(parts)
