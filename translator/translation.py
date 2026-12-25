@@ -61,13 +61,18 @@ class Translation:
         ids = tokenizer.encode(text, add_special_tokens=False)
         capacity = 512 - tokenizer.num_special_tokens_to_add(pair=False)
         parts = []
-        for start in range(0, len(ids), capacity):
-            inputs = tokenizer.prepare_for_model(ids[start:start+capacity], return_tensors="pt", add_special_tokens=True, return_attention_mask=True, prepend_batch_axis=True).to(self.device)
+        def translate_batch(batch):
+            inputs = tokenizer.prepare_for_model(batch, return_tensors="pt", add_special_tokens=True, return_attention_mask=True, prepend_batch_axis=True).to(self.device)
             with torch.inference_mode():
                 output = engine.generate(**inputs, forced_bos_token_id=tokenizer.convert_tokens_to_ids(codes[target]), max_new_tokens=512)
             if output.shape[-1] >= 513:
-                raise ValueError("Incomplete translation: model output capacity reached")
-            parts.append(tokenizer.decode(output[0], skip_special_tokens=True))
+                if len(batch) <= 1:
+                    raise ValueError("Incomplete translation: model output capacity reached")
+                middle = len(batch)//2
+                return translate_batch(batch[:middle]) + translate_batch(batch[middle:])
+            return [tokenizer.decode(output[0], skip_special_tokens=True)]
+        for start in range(0, len(ids), capacity):
+            parts.extend(translate_batch(ids[start:start+capacity]))
         return " ".join(parts)
 
     def _translate_argos(self, text, source, target):
