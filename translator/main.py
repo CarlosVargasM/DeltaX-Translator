@@ -101,9 +101,7 @@ def import_text():
     if path:
         try:
             with open(path, encoding="utf-8") as f:
-                value = f.read(8000001)
-            if len(value) > 8000000:
-                raise ValueError("Archivo demasiado grande")
+                value = f.read()
             written_engine.reset_context()
             original.delete("1.0","end")
             original.insert("1.0",value)
