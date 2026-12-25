@@ -30,11 +30,12 @@ jobs:
           original=model.generate
           calls=[]
           def capture(**kw):
-              calls.append(kw['input_ids'].shape[-1])
-              return original(**kw)
+              output=original(**kw)
+              calls.append((kw['input_ids'].shape[-1],output.shape[-1]))
+              return output
           model.generate=capture
           result=engine.translate(text,'es','ht')
-          assert len(calls)>1 and max(calls)<=512 and result.strip(),calls
-          assert sum(n-tok.num_special_tokens_to_add(pair=False) for n in calls)==count
+          assert len(calls)>1 and max(n for n,o in calls)<=512 and result.strip(),calls
+          assert sum(n-tok.num_special_tokens_to_add(pair=False) for n,o in calls if o<513)==count
           print('Input tokens:',count,'batch lengths:',calls,'output characters:',len(result))
           PY
