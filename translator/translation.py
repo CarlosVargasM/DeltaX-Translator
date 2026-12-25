@@ -58,10 +58,17 @@ class Translation:
             engine = AutoModelForSeq2SeqLM.from_pretrained(verified_model_source(name)).to(self.device).eval()
             self.models[key] = (tokenizer, engine)
         tokenizer, engine = self.models[key]
-        inputs = tokenizer(text, return_tensors="pt", truncation=True, max_length=512).to(self.device)
-        with torch.inference_mode():
-            output = engine.generate(**inputs, forced_bos_token_id=tokenizer.convert_tokens_to_ids(codes[target]), max_new_tokens=512)
-        return tokenizer.decode(output[0], skip_special_tokens=True)
+        ids = tokenizer.encode(text, add_special_tokens=False)
+        capacity = 512 - tokenizer.num_special_tokens_to_add(pair=False)
+        parts = []
+        for start in range(0, len(ids), capacity):
+            inputs = tokenizer.prepare_for_model(ids[start:start+capacity], return_tensors="pt", add_special_tokens=True, return_attention_mask=True).to(self.device)
+            with torch.inference_mode():
+                output = engine.generate(**inputs, forced_bos_token_id=tokenizer.convert_tokens_to_ids(codes[target]), max_new_tokens=512)
+            if output.shape[-1] >= 513 and output[0][-1].item() != tokenizer.eos_token_id:
+                raise ValueError("Incomplete translation: model output capacity reached")
+            parts.append(tokenizer.decode(output[0], skip_special_tokens=True))
+        return " ".join(parts)
 
     def _translate_argos(self, text, source, target):
         from argostranslate import translate
