@@ -32,7 +32,12 @@ jobs:
           path: DeltaX-Translator-macOS.zip
           if-no-files-found: error
       - name: Functional multilingual audio
-        run: python translator/functional_audio_test.py
+        shell: bash
+        run: python translator/functional_audio_test.py 2>&1 | tee run.log
+      - name: Show the cause of a failure
+        if: failure()
+        shell: bash
+        run: tail -n 6 run.log | cut -c1-500 | sed 's/^/::error::/'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -83,10 +88,15 @@ jobs:
             apple/ios/Tests
           if-no-files-found: error
       - name: iOS simulator language policy tests
+        shell: bash
         run: |
+          exec > >(tee run.log) 2>&1
           cd apple/ios
           device=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for k,v in d.items() if "iOS" in k for x in v if x["name"].startswith("iPhone")))')
           xcodebuild -project DeltaX-Translator.xcodeproj -scheme DeltaX-Translator -destination "platform=iOS Simulator,id=$device" -resultBundlePath Tests.xcresult CODE_SIGNING_ALLOWED=NO test
+      - name: Show the cause of a failure
+        if: failure()
+        run: grep -E 'error:|FAILED|failed' run.log | sort -u | head -8 | cut -c1-400 | sed 's/^/::error::/'
       - uses: actions/upload-artifact@v4
         if: always()
         with:

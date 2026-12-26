@@ -1,6 +1,7 @@
 name: Step 6 written integration
 # Uses a paid API: it only runs when a person starts it.
 on:
+  workflow_dispatch:
 jobs:
   desktop-ui:
     runs-on: windows-latest

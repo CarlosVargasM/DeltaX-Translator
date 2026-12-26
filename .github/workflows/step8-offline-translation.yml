@@ -27,7 +27,8 @@ jobs:
           translate.translate('Good morning','en','es')
           PY
       - run: |
-          HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 PYTHONPATH=translator python - <<'PY'
+          set -o pipefail
+          HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 PYTHONPATH=translator python - <<'PY' 2>&1 | tee run.log
           import socket
           from translation import Translation
           def deny(*a,**kw): raise RuntimeError('Network disabled')
@@ -39,3 +40,7 @@ jobs:
               assert expected in result.lower(),result
               print(src,dst,result)
           PY
+      - name: Show the cause of a failure
+        if: failure()
+        shell: bash
+        run: tail -n 6 run.log | cut -c1-500 | sed 's/^/::error::/'
