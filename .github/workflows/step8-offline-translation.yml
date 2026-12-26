@@ -42,3 +42,13 @@ jobs:
         if: failure()
         shell: bash
         run: tail -n 6 run.log | cut -c1-500 | sed 's/^/::error::/'
+      - name: Compare the numeric types of the processor
+        if: failure()
+        shell: bash
+        run: |
+          grep -m1 'model name' /proc/cpuinfo | sed 's/^/::error::/'
+          for isa in AUTO AVX2 GENERIC; do for t in auto int8 float32; do
+            r=$(env $([ $isa = AUTO ] || echo CT2_FORCE_CPU_ISA=$isa) ARGOS_CHUNK_TYPE=MINISBD ARGOS_COMPUTE_TYPE=$t python -c "from argostranslate import translate; print(translate.translate('Buenos días','es','en')[:60])" 2>/dev/null | tail -1)
+            echo "$isa $t: $r" >> variants.txt
+          done; done
+          echo "::error::$(tr '\n' '|' < variants.txt) $(pip list 2>/dev/null | grep -iE 'argos|ctranslate' | tr -s ' \n' ' ')"
