@@ -114,7 +114,13 @@ class Translation:
             return [tokenizer.decode(output[0], skip_special_tokens=True)]
         for start in range(0, len(ids), capacity):
             parts.extend(translate_batch(ids[start:start+capacity]))
-        return " ".join(parts)
+        result = " ".join(parts)
+        separate = sentences(text)
+        # The model translates sentence by sentence and may drop some of them; isolated short
+        # sentences lose context, so they are separated only when the result has fewer.
+        if len(ids) <= capacity and 1 < len(separate) and len(sentences(result)) < len(separate) and fragments(result) < fragments(text):
+            return " ".join(self._translate_nllb(part, source, target) for part in separate)
+        return result
 
     def _translate_argos(self, text, source, target):
         from argostranslate import translate
