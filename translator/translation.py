@@ -3,6 +3,8 @@ import os
 # The sentence models packed with Argos are read with an old format that PyTorch 2.6 refuses;
 # the alternative included in Argos does not use PyTorch.
 os.environ.setdefault("ARGOS_CHUNK_TYPE", "MINISBD")
+# On processors without VNNI (AMD EPYC 7763, many laptops) the int8 models repeat one word without end.
+os.environ.setdefault("ARGOS_COMPUTE_TYPE", "float32")
 from local_models import verified_model_source
 from threading import RLock
 from argostranslate import package
