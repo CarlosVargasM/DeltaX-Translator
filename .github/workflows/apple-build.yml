@@ -15,22 +15,23 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: '3.10'
       - shell: bash
         run: |
-          pip install -r translator/requirements.txt scipy 2>&1 | tee -a run.log
+          python -m pip install pip==24.0 2>&1 | tee -a run.log  # omegaconf 2.0.6, required by rvc-python, is rejected by newer versions
+          python -m pip install -r translator/requirements.txt scipy 2>&1 | tee -a run.log
       - shell: bash
         run: |
           python -m compileall -q translator 2>&1 | tee -a run.log
       - shell: bash
         run: |
-          python -c "import sys; sys.path.insert(0,'translator'); import application, session, routing, recognition; print('Runtime imports OK')" 2>&1 | tee -a run.log
+          python -c "import sys; sys.path.insert(0,'translator'); import application, session, routing, recognition; from rvc_python.infer import RVCInference; print('Runtime imports OK')" 2>&1 | tee -a run.log
       - shell: bash
         run: |
           pip install pyinstaller 2>&1 | tee -a run.log
       - shell: bash
         run: |
-          pyinstaller --noconfirm --onedir --windowed --name DeltaX-Translator --collect-all faster_whisper --collect-all argostranslate --collect-all piper --collect-all transformers --collect-all qwen_tts translator/main.py 2>&1 | tee -a run.log
+          pyinstaller --noconfirm --onedir --windowed --name DeltaX-Translator --collect-all faster_whisper --collect-all argostranslate --collect-all piper --collect-all transformers --collect-all qwen_tts --collect-all rvc_python translator/main.py 2>&1 | tee -a run.log
       - name: Set microphone usage and local signature
         run: |
           /usr/libexec/PlistBuddy -c "Add :NSMicrophoneUsageDescription string Capturar voz para traducción local." dist/DeltaX-Translator.app/Contents/Info.plist
@@ -48,7 +49,7 @@ jobs:
       - name: Show the cause of a failure
         if: failure()
         shell: bash
-        run: tail -n 6 run.log | cut -c1-500 | sed 's/^/::error::/'
+        run: grep -E 'rror|required|conflict|depends' run.log | tail -n 9 | cut -c1-500 | sed 's/^/::error::/'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
