@@ -1,2 +1,0 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {evidenceReport} from '../evidence.mjs';
-test('indemnity remains separate and NDVI requires chronological evidence',()=>{const x={country:'PAN',policy:'P',plot:'A',eventDate:'2025-02-01',ndvi:{collection:'sentinel-2-c1-l2a',dates:['2025-01-01','2025-03-01'],hectares:{increase:1},scenes:['a','b']}};assert.equal(evidenceReport(x).indemnity,null);assert.throws(()=>evidenceReport({...x,eventDate:'2025-04-01'}))});

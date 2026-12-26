@@ -13,6 +13,8 @@ Español e inglés son los idiomas centrales. Se contemplan traducciones entre a
 
 ## Plataformas
 
+Versión web: https://carlosvargasm.github.io/DeltaX-Translator/ — español e inglés, con los modelos OPUS-MT y Whisper ejecutados en el navegador.
+
 Android y Windows. Consultar los artefactos y resultados de compilación en [GitHub Actions](https://github.com/CarlosVargasM/DeltaX-Translator/actions) y las publicaciones en [Releases](https://github.com/CarlosVargasM/DeltaX-Translator/releases).
 
 ## Plan de construcción

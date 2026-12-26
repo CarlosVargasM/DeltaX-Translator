@@ -1,4 +1,4 @@
-name: Insurance engine verification
+name: Web translator logic
 on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
@@ -11,4 +11,4 @@ jobs:
         with:
           node-version: '22'
       - run: node --test tests/*.test.mjs
-      - run: node --check terminal.mjs
+      - run: node --check site.mjs && node --check worker.mjs
