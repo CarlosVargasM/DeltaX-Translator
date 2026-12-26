@@ -58,3 +58,16 @@ jobs:
             echo "$isa $t: $r" >> variants.txt
           done; done
           echo "::error::$(tr '\n' '|' < variants.txt) $(pip list 2>/dev/null | grep -iE 'argos|ctranslate' | tr -s ' \n' ' ')"
+      # The recognition of the product also uses the int8 type, so it is checked on the same machines.
+      - name: Recognise a public recording with the numeric type of the product
+        if: always()
+        shell: bash
+        run: |
+          pip install -q faster-whisper
+          curl -fsSLo jfk.flac https://raw.githubusercontent.com/openai/whisper/main/tests/jfk.flac
+          python - <<'PY'
+          from faster_whisper import WhisperModel
+          text = " ".join(s.text for s in WhisperModel("small", device="cpu", compute_type="int8").transcribe("jfk.flac")[0])
+          print("::notice::" + text)
+          assert "ask what you can do for your country" in text.lower(), text
+          PY
