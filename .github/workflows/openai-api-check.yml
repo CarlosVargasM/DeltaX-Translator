@@ -1,9 +1,7 @@
 name: Verify OpenAI API connection
+# Uses a paid API: it only runs when a person starts it.
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - '.github/workflows/openai-api-check.yml'
 permissions:
   contents: read
 jobs:

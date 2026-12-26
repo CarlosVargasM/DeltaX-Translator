@@ -5,6 +5,8 @@ on:
       - 'apple/**'
       - '.github/workflows/apple-build.yml'
   workflow_dispatch:
+permissions:
+  contents: read
 jobs:
   macos-runtime:
     runs-on: macos-latest

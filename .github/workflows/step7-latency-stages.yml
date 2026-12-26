@@ -3,6 +3,8 @@ on:
   push:
     paths: ['.github/workflows/step7-latency-stages.yml']
   workflow_dispatch:
+permissions:
+  contents: read
 jobs:
   timing:
     runs-on: ubuntu-latest

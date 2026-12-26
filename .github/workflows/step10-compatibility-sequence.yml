@@ -3,6 +3,8 @@ on:
   push:
     paths: ['.github/workflows/step10-compatibility-sequence.yml']
   workflow_dispatch:
+permissions:
+  contents: read
 jobs:
   android14:
     name: 83 Android 14 runtime
