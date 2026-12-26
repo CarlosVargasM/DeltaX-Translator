@@ -37,6 +37,12 @@ jobs:
           result=engine.translate(text,'es','ht')
           assert len(calls)>1 and max(n for n,o in calls)<=512 and result.strip(),calls
           assert sum(n-tok.num_special_tokens_to_add(pair=False) for n,o in calls if o<513)==count
+          model.generate=original
+          from translation import sentences
+          for source,target,text in [('en','qu','Good morning. We need water.'),('en','ht','Good morning. We need water.'),('es','qu','Buenos días. Necesitamos agua. La escuela está cerca.'),('es','ht','Buenos días. Necesitamos agua. La escuela está cerca.')]:
+              several=engine.translate(text,source,target)
+              print(source,target,text,'->',several)
+              assert len(sentences(several))>=len(sentences(text)) or several.count(',')>=1,several
           print('Input tokens:',count,'batch lengths:',calls,'output characters:',len(result))
           PY
   several-sentences:
