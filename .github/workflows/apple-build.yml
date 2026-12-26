@@ -15,11 +15,21 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: pip install -r translator/requirements.txt scipy
-      - run: python -m compileall -q translator
-      - run: python -c "import sys; sys.path.insert(0,'translator'); import application, session, routing, recognition; print('Runtime imports OK')"
-      - run: pip install pyinstaller
-      - run: pyinstaller --noconfirm --onedir --windowed --name DeltaX-Translator --collect-all faster_whisper --collect-all argostranslate --collect-all piper --collect-all transformers --collect-all qwen_tts translator/main.py
+      - shell: bash
+        run: |
+          pip install -r translator/requirements.txt scipy 2>&1 | tee -a run.log
+      - shell: bash
+        run: |
+          python -m compileall -q translator 2>&1 | tee -a run.log
+      - shell: bash
+        run: |
+          python -c "import sys; sys.path.insert(0,'translator'); import application, session, routing, recognition; print('Runtime imports OK')" 2>&1 | tee -a run.log
+      - shell: bash
+        run: |
+          pip install pyinstaller 2>&1 | tee -a run.log
+      - shell: bash
+        run: |
+          pyinstaller --noconfirm --onedir --windowed --name DeltaX-Translator --collect-all faster_whisper --collect-all argostranslate --collect-all piper --collect-all transformers --collect-all qwen_tts translator/main.py 2>&1 | tee -a run.log
       - name: Set microphone usage and local signature
         run: |
           /usr/libexec/PlistBuddy -c "Add :NSMicrophoneUsageDescription string Capturar voz para traducción local." dist/DeltaX-Translator.app/Contents/Info.plist
@@ -33,7 +43,7 @@ jobs:
           if-no-files-found: error
       - name: Functional multilingual audio
         shell: bash
-        run: python translator/functional_audio_test.py 2>&1 | tee run.log
+        run: python translator/functional_audio_test.py 2>&1 | tee -a run.log
       - name: Show the cause of a failure
         if: failure()
         shell: bash

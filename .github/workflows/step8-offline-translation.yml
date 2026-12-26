@@ -1,7 +1,7 @@
 name: Step 8 task 69 offline translation
 on:
   push:
-    paths: ['.github/workflows/step8-offline-translation.yml']
+    paths: ['.github/workflows/step8-offline-translation.yml', 'translator/translation.py']
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,15 +17,12 @@ jobs:
           exec > >(tee run.log) 2>&1
           pip install -q torch --index-url https://download.pytorch.org/whl/cpu
           pip install -q 'transformers<5' sentencepiece sacremoses argostranslate
-          python - <<'PY'
-          from argostranslate import package
-          from argostranslate import translate
-          package.update_package_index()
-          for src,dst in [('es','en'),('en','es')]:
-              p=next(p for p in package.get_available_packages() if p.from_code==src and p.to_code==dst)
-              package.install_from_path(p.download())
-          translate.translate('Buenos días','es','en')
-          translate.translate('Good morning','en','es')
+          # The product itself downloads its models the first time.
+          PYTHONPATH=translator python - <<'PY'
+          from translation import Translation
+          engine=Translation(backend='argos')
+          engine.translate('Buenos días','es','en')
+          engine.translate('Good morning','en','es')
           PY
       - run: |
           set -o pipefail
