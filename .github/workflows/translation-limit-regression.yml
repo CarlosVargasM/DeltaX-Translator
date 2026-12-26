@@ -39,3 +39,34 @@ jobs:
           assert sum(n-tok.num_special_tokens_to_add(pair=False) for n,o in calls if o<513)==count
           print('Input tokens:',count,'batch lengths:',calls,'output characters:',len(result))
           PY
+  several-sentences:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - run: pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install transformers==4.57.3 sentencepiece sacremoses argostranslate
+      - run: |
+          PYTHONPATH=translator python - <<'PY'
+          from translation import Translation, sentences
+          assert sentences('Hola. ¿Cómo está el Sr. Pérez? Bien.\nJ. Ruiz llegó… a las 5 p. m. en EE. UU. y pagó 3.5. Gracias')==['Hola.','¿Cómo está el Sr. Pérez?','Bien.','J. Ruiz llegó…','a las 5 p. m. en EE. UU. y pagó 3.5.','Gracias']
+          engine=Translation()
+          for source,text,expected in [
+              ('es','Hola. ¿Dónde está la escuela? Tengo sed.',['school','thirsty']),
+              ('es','¿Cuánto cuesta? Es muy caro. No lo compro.',['how much','expensive','buy']),
+              ('es','Perdón. No le oigo. ¿Puede repetir?',['hear','repeat']),
+              ('es','Nos vemos a las 5 p. m. en la oficina. Traiga los documentos.',['office','bring']),
+              ('es','La doctora llegó. Quiere ver al paciente.',['doctor','she wants']),
+              ('es','Mi madre vive en Cusco. Trabaja en un hospital.',['mother','she works']),
+              ('en','Hello. Where is the school? I am thirsty.',['escuela','sed']),
+              ('en','Good morning, madam. Please, sit down. What do you need?',['buenos días','necesita']),
+              ('en','The house is old. It is yellow.',['casa','amarilla'])]:
+              result=engine.translate(text,source)
+              print(source,text,'->',result)
+              assert all(word in result.lower() for word in expected),result
+          result=engine.translate('La escuela está cerrada. '*150,'es')
+          assert result.lower().count('school')==150,result
+          assert engine.translate('necesitamos agua para la escuela y '*100,'es').strip()
+          PY

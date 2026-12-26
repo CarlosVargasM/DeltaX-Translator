@@ -5,6 +5,31 @@ from argostranslate import package
 import ctranslate2
 from pickle import UnpicklingError
 from pathlib import Path
+import re
+
+SENTENCE_END = re.compile(r"[.!?…]+[\"'»”’)\]]*\s+|\n+")
+TITLES = frozenset("ee sr sra srta dr dra mr mrs ms prof ing lic st av".split())
+ABBREVIATIONS = frozenset("a p m uu ud uds etc núm pág vs approx".split())
+
+def sentences(text):
+    """Split text into sentences, keeping titles, initials and common abbreviations together."""
+    parts, start = [], 0
+    for end in SENTENCE_END.finditer(text):
+        before = re.search(r"(\w+)$", text[start:end.start()])
+        word = before.group(1) if before else ""
+        if end.group().strip() == ".":
+            if word.lower() in TITLES or (len(word) == 1 and word.isupper()):
+                continue
+            if word.lower() in ABBREVIATIONS and text[end.end():end.end() + 1].islower():
+                continue
+        parts.append(text[start:end.end()].strip())
+        start = end.end()
+    parts.append(text[start:].strip())
+    return [part for part in parts if part]
+
+def fragments(text):
+    """Count sentences and their comma-separated parts, since a model may join sentences with commas."""
+    return sum(len(re.split(r"[,;:]\s+", part)) for part in sentences(text))
 
 class Translation:
     def __init__(self, device="cpu", backend="marian"):
@@ -29,7 +54,6 @@ class Translation:
             pair = source, target
             if self.backend == 'marian':
                 from transformers import MarianMTModel, MarianTokenizer
-                import torch
                 if pair not in self.models:
                     name = f'Helsinki-NLP/opus-mt-{source}-{target}'
                     try:
@@ -40,12 +64,29 @@ class Translation:
                         import logging
                         logging.warning('Marian model load failed for %s: %s; trying Argos', pair, exc)
                         return self._translate_argos(text, source, target)
-                tokenizer, engine = self.models[pair]
-                inputs = tokenizer(text, return_tensors='pt').to(self.device)
-                with torch.inference_mode():
-                    output = engine.generate(**inputs)
-                return tokenizer.decode(output[0], skip_special_tokens=True)
+                return self._translate_marian(text, pair)
             return self._translate_argos(text, source, target)
+
+    def _translate_marian(self, text, pair):
+        """Translate the whole text for context; go sentence by sentence if any was dropped."""
+        import torch
+        tokenizer, engine = self.models[pair]
+        parts = sentences(text)
+        inputs = tokenizer(text, return_tensors='pt')
+        if len(inputs['input_ids'][0]) <= 512:
+            with torch.inference_mode():
+                output = engine.generate(**inputs.to(self.device))
+            result = tokenizer.decode(output[0], skip_special_tokens=True)
+            if (len(parts) < 2 or len(sentences(result)) >= len(parts)
+                    or fragments(result) >= fragments(text)):
+                return result
+        if len(parts) < 2:
+            words = text.split()
+            if len(words) < 2:
+                raise ValueError("Text too long for the local translation model")
+            middle = len(words) // 2
+            parts = [" ".join(words[:middle]), " ".join(words[middle:])]
+        return " ".join(self._translate_marian(part, pair) for part in parts)
 
     def _translate_nllb(self, text, source, target):
         from transformers import AutoTokenizer, AutoModelForSeq2SeqLM
