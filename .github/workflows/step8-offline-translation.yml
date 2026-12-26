@@ -8,7 +8,13 @@ permissions:
 jobs:
   offline:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The result depended on the processor that GitHub assigns.
+        machine: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
+      - run: grep -m1 'model name' /proc/cpuinfo | sed 's/^/::notice::/'
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
