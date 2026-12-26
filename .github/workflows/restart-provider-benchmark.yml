@@ -1,8 +1,6 @@
 name: Restart - provider latency
+# Uses a paid API: it only runs when a person starts it.
 on:
-  push:
-    paths:
-      - '.github/workflows/restart-provider-benchmark.yml'
   workflow_dispatch:
 jobs:
   compare:

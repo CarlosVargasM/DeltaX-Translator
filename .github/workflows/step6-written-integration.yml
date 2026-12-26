@@ -1,8 +1,6 @@
 name: Step 6 written integration
+# Uses a paid API: it only runs when a person starts it.
 on:
-  push:
-    paths:
-      - '.github/workflows/step6-written-integration.yml'
 jobs:
   desktop-ui:
     runs-on: windows-latest

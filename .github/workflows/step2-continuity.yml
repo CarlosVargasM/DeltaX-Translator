@@ -1,7 +1,6 @@
 name: Step 2 speech continuity regression
+# Uses a paid API: it only runs when a person starts it.
 on:
-  push:
-    paths: ['.github/workflows/step2-continuity.yml']
   workflow_dispatch:
 jobs:
   realtime:

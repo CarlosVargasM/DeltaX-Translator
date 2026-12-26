@@ -6,6 +6,8 @@ on:
       - '.github/workflows/step6-speech.yml'
       - 'translator/test_step6_speech.py'
       - 'translator/session.py'
+permissions:
+  contents: read
 jobs:
   speech:
     runs-on: windows-latest

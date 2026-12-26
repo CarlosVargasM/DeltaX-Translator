@@ -3,6 +3,8 @@ on:
   push:
     paths: ['.github/workflows/step7-queue-bounds.yml']
   workflow_dispatch:
+permissions:
+  contents: read
 jobs:
   queue:
     runs-on: ubuntu-latest
