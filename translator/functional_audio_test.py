@@ -1,4 +1,4 @@
-"""Exercise production ASR, translation and Piper on generated spoken fixtures.
+"""Exercise production ASR, translation and Piper on spoken fixtures.
 No physical audio device required. Reports unsupported directions separately.
 
 Required: Spanish and English with each other and with every other language that has
@@ -7,11 +7,15 @@ only covers directions that include Spanish or English. Nahuatl has no local tra
 or voice model: the test checks that it is rejected instead of returning a wrong result.
 """
 import json
+import io
 import os
-import unicodedata
+import time
+from hashlib import sha1
+from urllib.request import Request, urlopen
 from pathlib import Path
 from time import perf_counter
 import numpy as np
+import soundfile as sf
 import torch
 from scipy.signal import resample_poly
 from math import gcd
@@ -24,25 +28,42 @@ CORE = ("es", "en")
 UNSUPPORTED = ("na",)
 # The MMS voices sample random noise, so a fixed seed keeps every run comparable.
 SEED = int(os.environ.get("DELTAX_AUDIO_SEED", "0"))
-# Phrase, words to recognize and topic. The phrases are ones the synthetic voices pronounce
-# reliably: the Quechua voice adds noise to "Yaku munanchik." and the Haitian Creole voice
-# does not pronounce "dlo" clearly, which says nothing about the recognizer.
+# The Quechua voice adds noise to a sentence as short as "Yaku munanchik.".
 FIXTURES = {
-    "es": ("Buenos días, necesitamos agua.", ("agua",), "water"),
-    "en": ("Good morning, we need water.", ("water",), "water"),
-    "qu": ("Allin punchaw, yakuta munanchik.", ("yaku",), "water"),
-    "ht": ("Timoun yo ale lekòl chak maten.", ("timoun", "lekol"), "school"),
-    "na": ("Atl.", ("atl",), "water"),
+    "es": ("Buenos días, necesitamos agua.", ("agua",)),
+    "en": ("Good morning, we need water.", ("water",)),
+    "qu": ("Allin punchaw, yakuta munanchik.", ("yaku",)),
+    "ht": ("Nou bezwen dlo.", ("dlo",)),
+    "na": ("Atl.", ("atl",)),
 }
-EXPECTED = {
-    "water": {"es": ("agua",), "en": ("water",), "qu": ("yaku",), "ht": ("dlo",)},
-    "school": {"es": ("escuela",), "en": ("school",), "qu": ("yachay",)},
+# The synthetic Haitian Creole voice does not pronounce "dlo" and other short words clearly,
+# so recognition is tested with a person saying "dlo" (water).
+# Recording by Cherlie Saintilus, Lingua Libre / Wikimedia Commons, CC BY 4.0.
+RECORDINGS = {
+    "ht": ("https://upload.wikimedia.org/wikipedia/commons/0/0d/LL-Q33491_%28hat%29-Cherlie_Saintilus-dlo.wav",
+           "46f9a9fbcb15a14ab88d67464402c3c12a5a87e9"),
 }
+recorded = {}
 
-def plain(text):
-    """Lowercase without accents or spaces: MMS may split a word that it recognized."""
-    text = unicodedata.normalize("NFD", text.lower())
-    return "".join(c for c in text if not unicodedata.combining(c) and not c.isspace())
+def spoken(voice, language):
+    if language not in RECORDINGS:
+        torch.manual_seed(SEED)
+        return voice.synthesize(FIXTURES[language][0], language)
+    if language not in recorded:
+        url, digest = RECORDINGS[language]
+        for attempt in range(4):
+            try:
+                with urlopen(Request(url, headers={"User-Agent": "DeltaX-Translator-audio-test"}), timeout=60) as response:
+                    data = response.read()
+                break
+            except OSError:
+                if attempt == 3:
+                    raise
+                time.sleep(15 * (attempt + 1))
+        assert sha1(data).hexdigest() == digest, "The recording is not the reviewed one"
+        wave, rate = sf.read(io.BytesIO(data), dtype="float32", always_2d=True)
+        recorded[language] = wave.mean(axis=1), rate
+    return recorded[language]
 
 def rejects(call):
     try:
@@ -78,8 +99,8 @@ def main():
                 continue
             try:
                 torch.manual_seed(SEED)
-                phrase, source_words, topic = FIXTURES[source]
-                target_words = EXPECTED[topic][target]
+                phrase, source_words = FIXTURES[source]
+                target_words = FIXTURES[target][1]
                 # Test text translation and target speech independently of source ASR.
                 try:
                     translated = translator.translate(phrase, source, target)
@@ -91,16 +112,15 @@ def main():
                     row['independent_tts'] = 'pass'
                 except Exception as exc:
                     row['independent_error'] = repr(exc)
-                torch.manual_seed(SEED)
-                signal, rate = voice.synthesize(phrase, source)
-                assert audio_ok(signal, rate), "Invalid input TTS waveform"
+                signal, rate = spoken(voice, source)
+                assert audio_ok(signal, rate), "Invalid input waveform"
                 g = gcd(int(rate), 16000)
                 if recognizer is None:
                     recognizer = Recognition()
                 recognizer.language = source
                 text, detected = recognizer.transcribe(resample_poly(signal, 16000//g, int(rate)//g))
                 row["recognized"] = text
-                assert detected == source and all(w in plain(text) for w in source_words), "ASR fixture mismatch"
+                assert detected == source and all(w in text.lower() for w in source_words), "ASR fixture mismatch"
                 row["asr"] = "pass"
                 result = translator.translate(text, source, target)
                 row["translated"] = result
@@ -109,6 +129,7 @@ def main():
                 output, out_rate = voice.synthesize(result, target)
                 assert audio_ok(output, out_rate), "Invalid target TTS waveform"
                 row["tts"] = "pass"
+                assert "independent_error" not in row, "Independent text or speech check failed"
                 row["result"] = "pass"
             except Exception as e:
                 row["result"] = "fail"
