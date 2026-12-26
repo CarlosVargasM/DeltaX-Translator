@@ -14,8 +14,9 @@ jobs:
         with:
           python-version: '3.11'
       - run: |
-          pip install torch --index-url https://download.pytorch.org/whl/cpu
-          pip install 'transformers<5' sentencepiece sacremoses argostranslate
+          exec > >(tee run.log) 2>&1
+          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -q 'transformers<5' sentencepiece sacremoses argostranslate
           python - <<'PY'
           from argostranslate import package
           from argostranslate import translate
@@ -28,7 +29,7 @@ jobs:
           PY
       - run: |
           set -o pipefail
-          HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 PYTHONPATH=translator python - <<'PY' 2>&1 | tee run.log
+          HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 PYTHONPATH=translator python - <<'PY' 2>&1 | tee -a run.log
           import socket
           from translation import Translation
           def deny(*a,**kw): raise RuntimeError('Network disabled')
