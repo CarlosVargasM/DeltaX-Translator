@@ -4,6 +4,8 @@ on:
     paths:
       - 'apple/**'
       - '.github/workflows/apple-build.yml'
+  schedule:
+    - cron: '10 6 * * 0'  # GitHub does not always have a Mac available when a change is published
   workflow_dispatch:
 permissions:
   contents: read
