@@ -1,2 +1,0 @@
-# Evidencia de siniestros
-CEMS Rapid Mapping: https://mapping.emergency.copernicus.eu/; se admite producto vectorial poligonal convertido a WGS84 GeoJSON. Motor espacial Risk, informes NDVI MRV y Climate regional; escenas consultables en Satellite. Intersección única de inundación; procedencia declarada, sin certificación; informes no cotejados espacialmente. Sin alteración de indemnización. Conexión automática CEMS y prueba real pendientes.

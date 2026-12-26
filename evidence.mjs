@@ -1,9 +1,0 @@
-export function evidenceReport({country,policy,plot,eventDate,source,aoi,flood,ndvi,climate},t,intersectReport){
- if(!['SLV','PER','DOM','PAN'].includes(country)||!policy?.trim()||!plot?.trim()||!eventDate||!Number.isFinite(Date.parse(eventDate)))throw Error('Identificación y fecha requeridas');
- let flooding=null,vegetation=null,weather=null;
- if(flood){if(!/^https:\/\//.test(source))throw Error('URL de producto inundación requerida');const r=intersectReport(aoi,flood,t);flooding={source,areaHa:r.ha,percent:r.percent,plotHa:r.aoiHa,records:r.rows,geometry:r.clipped};}
- if(ndvi){if(ndvi.collection!=='sentinel-2-c1-l2a'||!Array.isArray(ndvi.dates)||ndvi.dates.length!==2||!ndvi.hectares||!Array.isArray(ndvi.scenes))throw Error('Informe MRV no reconocido');const [a,b]=ndvi.dates.map(Date.parse);if(!(a<Date.parse(eventDate)&&b>=Date.parse(eventDate)&&a<b))throw Error('Fechas NDVI no enmarcan el evento');vegetation={source:ndvi.source,dates:ndvi.dates,scenes:ndvi.scenes,hectares:ndvi.hectares,tolerance:ndvi.tolerance_ndvi,assets:ndvi.assets,matchToPlot:'not_verified'};}
- if(climate){if(!Array.isArray(climate.rows)||!/^https:\/\/power\.larc\.nasa\.gov\//.test(climate.url))throw Error('Informe regional NASA no reconocido');weather={source:climate.url,metric:climate.metric,options:climate.options,rows:climate.rows,matchToPlot:'not_verified'};}
- if(!flooding&&!vegetation&&!weather)throw Error('Adjunte evidencia');
- return {country,policy,plot,eventDate,flooding,vegetation,weather,createdAt:new Date().toISOString(),indemnity:null,limitations:'Evidencia documental; no determina causalidad, pérdida económica ni cobertura contractual.'};
-}
