@@ -10,6 +10,7 @@ permissions:
 jobs:
   macos-runtime:
     runs-on: macos-latest
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -56,6 +57,7 @@ jobs:
           if-no-files-found: warn
   ios-toolchain:
     runs-on: macos-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - run: xcodebuild -version
