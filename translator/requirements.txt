@@ -1,3 +1,4 @@
+# Install with Python 3.10 and pip 24.0: rvc-python needs omegaconf 2.0.6, which newer versions of pip reject.
 faster-whisper
 argostranslate
 piper-tts>=1.3
