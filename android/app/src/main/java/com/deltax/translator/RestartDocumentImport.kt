@@ -17,7 +17,6 @@ object RestartDocumentImport {
             while (true) {
                 val count = input.read(buffer)
                 if (count < 0) break
-                require(output.size() + count <= 8 * 1024 * 1024) { "Archivo demasiado grande" }
                 output.write(buffer, 0, count)
             }
             output.toByteArray()
