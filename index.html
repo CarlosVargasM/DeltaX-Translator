@@ -1,6 +1,39 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DeltaX Translator | Cicada</title><link rel="stylesheet" href="site.css"><script type="module" src="site.mjs"></script></head>
+<title>DeltaX Translator | Cicada</title><link rel="stylesheet" href="site.css"><script type="module" src="site.mjs"></script>
+<style id="deltax-territorial-ui-v1">
+@media screen{
+
+/* DeltaX Territorial UI v1 — presentation only, no data or model changes. */
+:root{--dx-focus:#e0b64d;--dx-radius:16px}
+button:not(:disabled),a,input,select,textarea{transition:border-color .16s ease,box-shadow .16s ease,background-color .16s ease}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--dx-focus);outline-offset:3px}
+button:disabled{cursor:not-allowed}
+button:not(:disabled):active{filter:brightness(.96)}
+table,.value,.metric strong,.metric b,#tiles strong,.answer{font-variant-numeric:tabular-nums}
+button:not(:disabled):hover{border-color:var(--dx-focus)}
+progress{accent-color:var(--dx-focus)}
+@media(prefers-reduced-motion:reduce){button,a,input,select,textarea{transition:none!important}}
+
+:root{--dx-focus:#9b7227;--dx-soft:#e6eee7}
+body{background:radial-gradient(ellipse at 75% 0,#ddebe3,transparent 48%),#f3f6ef}
+body>header{background:linear-gradient(110deg,#12382c,#215647);box-shadow:0 3px 18px #143e2922}
+main>section,.panel,.metric,.cards>div{border-radius:var(--dx-radius);box-shadow:0 7px 24px #24493810;border-color:#d5e1d8}
+main>section:focus-within,.panel:focus-within{border-color:#a7c2af}
+h1{letter-spacing:-.035em}
+h2{letter-spacing:-.02em}
+.metric{background:linear-gradient(145deg,#fff,#f4f8f2)}
+.metric strong,.cards strong{letter-spacing:-.04em}
+#map,.chart{border-radius:12px;overflow:hidden}
+button,input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{border-radius:10px}
+button.primary,#compare,#translate{background:#1d5945;color:#fff;border-color:#1d5945}
+tbody tr:hover{background:#eef5ee}
+tr.selected td{background:#e1eddf}
+@media(prefers-reduced-motion:no-preference){main>section,.metric{animation:dx-surface-enter .42s ease-out both}@keyframes dx-surface-enter{from{opacity:.18}to{opacity:1}}}
+main>section:first-of-type{border-top:3px solid #65957d}.pair textarea{border-radius:14px;min-height:clamp(145px,24vh,250px);padding:14px;line-height:1.55}.pair label>span{font-size:16px;letter-spacing:-.02em}#target{background:#edf5ee}#swap{border-radius:50%;width:46px;height:46px;padding:0;display:grid;place-items:center}#talk[aria-pressed=true]{outline:2px solid #bb9b4b;outline-offset:2px}.actions button{min-height:42px}#progress{width:100%;accent-color:#347858}
+}
+</style>
+</head>
 <body><header><img src="https://raw.githubusercontent.com/CarlosVargasM/DeltaX-FinancialIntelligence/main/docs/logo-oficial.webp" alt="DeltaX"><b>DeltaX Translator</b><span>Cicada</span></header>
 <main>
 <div><h1>Traductor de voz y texto</h1><p class="muted">La traducción se hace en este dispositivo. El texto y la voz no se envían a ningún servidor.</p></div>
