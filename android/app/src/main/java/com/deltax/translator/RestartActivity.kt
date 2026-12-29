@@ -15,8 +15,8 @@ class RestartActivity : Activity() {
     @Volatile private var apiKey = ""
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = android.graphics.Color.parseColor("#FAF9F1")
-        window.decorView.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+        window.statusBarColor = NightGlass.NIGHT
+        window.navigationBarColor = NightGlass.NIGHT
         apiKey = loadKey()
         screen = RestartScreen(this) { action, session ->
             if (action == "start" && session.mode in listOf(RestartMode.CONVERSATION,RestartMode.LIVE_DISCOURSE,RestartMode.MEETING) && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
@@ -30,31 +30,41 @@ class RestartActivity : Activity() {
         }
         controller = RestartController(screen,{ apiKey },{ startActivityForResult(RestartDocumentImport.picker(),71) })
         if (savedInstanceState == null) {
-            val welcome = android.widget.LinearLayout(this).apply {
+            val dp = { value: Int -> NightGlass.dp(this, value) }
+            val full = android.widget.LinearLayout.LayoutParams.MATCH_PARENT
+            val wrap = android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+            val column = android.widget.LinearLayout(this).apply {
                 orientation = android.widget.LinearLayout.VERTICAL
                 gravity = android.view.Gravity.CENTER_HORIZONTAL
-                val d = resources.displayMetrics.density
-                setPadding((24*d).toInt(),(24*d).toInt(),(24*d).toInt(),(24*d).toInt())
-                setBackgroundColor(android.graphics.Color.parseColor("#FAF9F1"))
+                setPadding(dp(16),dp(24),dp(16),dp(16))
             }
-            val logo = android.widget.ImageView(this).apply {
-                adjustViewBounds = true
-                contentDescription = "DeltaX"
-                val bytes = assets.open("deltax-logo.jpg.b64").use { android.util.Base64.decode(it.readBytes(), android.util.Base64.DEFAULT) }
-                setImageBitmap(android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.size))
-            }
-            welcome.addView(android.widget.TextView(this).apply { text = "DeltaX Translator"; textSize = 24f; setTextColor(android.graphics.Color.parseColor("#243A2D")); gravity = android.view.Gravity.CENTER; typeface = android.graphics.Typeface.DEFAULT_BOLD })
-            welcome.addView(android.view.View(this), android.widget.LinearLayout.LayoutParams(1,0,1f))
-            welcome.addView(logo, android.widget.LinearLayout.LayoutParams((240 * resources.displayMetrics.density).toInt(),android.widget.LinearLayout.LayoutParams.WRAP_CONTENT))
-            welcome.addView(android.view.View(this), android.widget.LinearLayout.LayoutParams(1,0,2f))
-            welcome.addView(android.widget.Button(this).apply {
+            fun label(value: String, size: Float) = android.widget.TextView(this).apply { text = value; textSize = size; setTextColor(NightGlass.INK); gravity = android.view.Gravity.CENTER }
+            column.addView(label("DeltaX Translator",NightGlass.HEADING).apply { typeface = android.graphics.Typeface.DEFAULT_BOLD })
+            column.addView(NightGlass.logo(this), android.widget.LinearLayout.LayoutParams(dp(232),dp(112)).apply { topMargin = dp(16) })
+            column.addView(android.view.View(this), android.widget.LinearLayout.LayoutParams(1,dp(24),1f))
+            column.addView(label("HABLA.\nCOMUNICA.\nCONECTA.",NightGlass.TITLE).apply {
+                typeface = android.graphics.Typeface.create("serif",android.graphics.Typeface.NORMAL)
+                background = NightGlass.card(context,32,true)
+                setPadding(dp(24),dp(24),dp(24),dp(24))
+                outlineProvider = null
+                elevation = dp(8).toFloat()
+            }, android.widget.LinearLayout.LayoutParams(full,wrap))
+            column.addView(label("Comunícate en tu idioma. Escucha y traduce conversaciones, discursos y reuniones.",NightGlass.BODY).apply {
+                setTextColor(NightGlass.SOFT)
+                background = NightGlass.card(context,32,false)
+                setPadding(dp(16),dp(40),dp(16),dp(16))
+            }, android.widget.LinearLayout.LayoutParams(full,wrap).apply { setMargins(dp(8),-dp(24),dp(8),dp(16)) })
+            column.addView(android.widget.Button(this).apply {
                 text = "Comenzar"
-                isAllCaps = false
-                textSize = 18f
-                setTextColor(android.graphics.Color.WHITE)
-                background = android.graphics.drawable.GradientDrawable().apply { setColor(android.graphics.Color.parseColor("#243A2D")); cornerRadius = 28 * resources.displayMetrics.density }
+                NightGlass.button(this,true)
                 setOnClickListener { setContentView(screen) }
-            }, android.widget.LinearLayout.LayoutParams(-1,(56 * resources.displayMetrics.density).toInt()))
+            }, android.widget.LinearLayout.LayoutParams(full,dp(64)))
+            val welcome = android.widget.ScrollView(this).apply {
+                isFillViewport = true
+                background = NightGlass.Scene(context)
+                addView(column)
+                NightGlass.clearOfBars(this)
+            }
             setContentView(welcome)
         } else setContentView(screen)
         volumeControlStream = android.media.AudioManager.STREAM_MUSIC

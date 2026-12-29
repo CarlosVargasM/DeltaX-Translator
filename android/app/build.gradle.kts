@@ -6,7 +6,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     namespace = "com.deltax.translator"; compileSdk = 35
-defaultConfig { applicationId = "com.deltax.translator"; minSdk = 26; targetSdk = 35; versionCode = 9; versionName = "0.9" } }
+defaultConfig { applicationId = "com.deltax.translator.noche"; minSdk = 26; targetSdk = 35; versionCode = 10; versionName = "0.10-noche" } }
 
 dependencies { implementation("com.squareup.okhttp3:okhttp:4.12.0"); implementation("com.google.mlkit:translate:17.0.3"); implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0") }
 
