@@ -1,4 +1,4 @@
-# DeltaX-Translator | Cicada
+# DeltaX-Translator
 
 Traductor de voz de DeltaX para conversaciones presenciales y reuniones internacionales.
 
