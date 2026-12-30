@@ -1,24 +1,20 @@
-DeltaX Reuniones - intérprete español / inglés para Google Meet
+DeltaX Translator - ventana flotante para Google Meet, Teams y Zoom
 
-ANTES DE LA PRIMERA REUNIÓN
-1. Instala dos cables virtuales de audio de vb-audio.com: VB-CABLE y Hi-Fi Cable
-   (o VB-CABLE A+B). Reinicia el computador.
-2. Conecta tus audífonos. Sin audífonos, el micrófono volvería a traducir la voz.
-3. Abre DeltaX-Reuniones, elige Google u OpenAI, pulsa Clave y pega tu clave.
-4. Pulsa Probar sonido y di algo.
+PRIMERA VEZ
+1. Abre DeltaX-Translator. En Preparación elige Google u OpenAI y pega tu clave.
+   Experto necesita la clave de OpenAI.
+2. Sin cables virtuales funciona el modo lectura: ves la traducción y las
+   respuestas, y tú las dices en voz alta.
+3. Para que te oigan traducido, instala VB-CABLE y Hi-Fi Cable de vb-audio.com,
+   reinicia, y en el audio de la reunión elige el micrófono y el altavoz que indica
+   Preparación. Usa audífonos.
 
-EN CADA REUNIÓN
-1. En Google Meet, Configuración > Audio, elige el micrófono y el altavoz que
-   indica el programa.
-2. Pulsa Iniciar y habla normal. Al terminar, pulsa Detener.
+EN LA REUNIÓN
+- Botón verde: inicia. Luego sirve para hablar: púlsalo, habla en español y púlsalo
+  otra vez. Verás la traducción y decides si se dice.
+- Iconos: traducción, conversación, Experto, opciones y burbuja.
+- Ctrl+Shift+D muestra u oculta. Ctrl+Shift+Espacio habla.
+- Arrastra la ventana desde cualquier parte libre. Estírala desde la esquina.
 
-"Interpretar para todos" hace que los demás también oigan la traducción de lo que
-dicen otros participantes. Abre una traducción más y gasta más saldo.
-
-"Subtítulos sobre la reunión" muestra en español lo que dicen en inglés. Arrastra la
-barra para moverla. Usa el mismo texto de la traducción: no agrega retraso ni gasto.
-Si alguien habla en español, no hay subtítulo porque no hay nada que traducir.
-
-Avisa a los participantes: Google u OpenAI procesa la voz de la reunión.
-La voz original baja cuando hay traducción. Al cambiar de idioma tarda unos segundos
-en ajustarse.
+Nada se dice en la reunión ni se guarda sin tu permiso. Avisa a los participantes:
+Google u OpenAI procesan la voz, y Experto también partes de tus documentos.

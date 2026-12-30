@@ -17,27 +17,34 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: '3.12'
       - run: python -m pip install -r requirements.txt pyinstaller pytest
       - run: python -m pytest -q tests
+      - name: Modelo de voces (3D-Speaker CAM++, Apache-2.0)
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx -OutFile voces.onnx
+          if ((Get-FileHash voces.onnx -Algorithm SHA256).Hash -ne '53CAB20BA8F2EB2F6E2D89ECC18E88EF3222169B61B4419CBC13666744A4574B') { throw 'El modelo no coincide' }
       - run: >-
-          pyinstaller --noconfirm --onefile --windowed --name DeltaX-Reuniones
-          --add-data "fonts;fonts" --add-data "logo.png;."
-          --collect-data customtkinter --collect-submodules keyring.backends --copy-metadata keyring
-          app.py
-      - name: Abrir el programa y comprobar letras y claves
+          pyinstaller --noconfirm --onedir --windowed --name DeltaX-Translator --icon icono.png
+          --add-data "ventana;ventana" --add-data "fonts;fonts" --add-data "logo.png;." --add-data "icono.png;." --add-data "voces.onnx;."
+          --collect-all sherpa_onnx --collect-data docx --collect-data pptx
+          --collect-submodules keyring.backends --copy-metadata keyring
+          --hidden-import pyaudiowpatch --hidden-import PySide6.QtQuickControls2
+          deltax.py
+      - name: Abrir el programa y comprobarlo
         shell: pwsh
         env:
           COMPROBACION: ${{ github.workspace }}\comprobacion.txt
         run: |
-          $p = Start-Process dist\DeltaX-Reuniones.exe -ArgumentList '--comprobar' -PassThru
+          $p = Start-Process dist\DeltaX-Translator\DeltaX-Translator.exe -ArgumentList '--comprobar' -PassThru
           if (-not $p.WaitForExit(90000)) { $p.Kill(); throw 'El programa no respondió' }
           $r = Get-Content $env:COMPROBACION
           Write-Output $r
           if ($r -ne 'ok') { throw $r }
-      - run: copy LEEME.txt dist\
+      - run: copy LEEME.txt dist\DeltaX-Translator\
       - uses: actions/upload-artifact@v4
         with:
-          name: DeltaX-Reuniones-Windows
-          path: reunion/dist/
+          name: DeltaX-Translator-Windows
+          path: reunion/dist/DeltaX-Translator/
           if-no-files-found: error
