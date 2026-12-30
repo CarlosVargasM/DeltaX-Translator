@@ -1,0 +1,43 @@
+name: DeltaX Reuniones Windows
+on:
+  push:
+    branches: [reunion-meet]
+    paths: ['reunion/**', '.github/workflows/reunion-meet.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: reunion
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r requirements.txt pyinstaller pytest
+      - run: python -m pytest -q tests
+      - run: >-
+          pyinstaller --noconfirm --onefile --windowed --name DeltaX-Reuniones
+          --add-data "fonts;fonts" --add-data "logo.png;."
+          --collect-data customtkinter --collect-submodules keyring.backends --copy-metadata keyring
+          app.py
+      - name: Abrir el programa y comprobar letras y claves
+        shell: pwsh
+        env:
+          COMPROBACION: ${{ github.workspace }}\comprobacion.txt
+        run: |
+          $p = Start-Process dist\DeltaX-Reuniones.exe -ArgumentList '--comprobar' -PassThru
+          if (-not $p.WaitForExit(90000)) { $p.Kill(); throw 'El programa no respondió' }
+          $r = Get-Content $env:COMPROBACION
+          Write-Output $r
+          if ($r -ne 'ok') { throw $r }
+      - run: copy LEEME.txt dist\
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DeltaX-Reuniones-Windows
+          path: reunion/dist/
+          if-no-files-found: error
