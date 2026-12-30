@@ -1,6 +1,7 @@
 """DeltaX Reuniones: intérprete español-inglés para Google Meet en Windows."""
 import ctypes
 import os
+import queue
 import sys
 import threading
 import time
@@ -34,9 +35,54 @@ def cuerpo(n=15, peso="normal"):
     return ctk.CTkFont("Inter", n, peso)
 
 
+class Subtitulos(ctk.CTkToplevel):
+    """Barra sobre la reunión con lo último que dijeron, en español. Se mueve arrastrándola."""
+
+    def __init__(self, padre):
+        super().__init__(padre, fg_color=MARFIL)
+        self.withdraw()
+        self.overrideredirect(True)
+        self.attributes("-topmost", True)
+        self.attributes("-alpha", 0.95)
+        self.frase, self.ultimo = "", 0.0
+        ancho = min(900, self.winfo_screenwidth() - 80)
+        caja = ctk.CTkFrame(self, fg_color=MARFIL, corner_radius=0, border_width=2, border_color=VERDE)
+        caja.pack(fill="both", expand=True)
+        self.letrero = ctk.CTkLabel(caja, text="", font=cuerpo(24, "bold"), text_color=TINTA, justify="center",
+                                    wraplength=ancho - 60)
+        self.letrero.pack(fill="both", expand=True, padx=20, pady=8)
+        self.lugar = "%dx104+%d+%d" % (ancho, (self.winfo_screenwidth() - ancho) // 2, self.winfo_screenheight() - 190)
+        self.geometry(self.lugar)
+        for w in (self, caja, self.letrero, self.letrero._label):
+            w.bind("<Button-1>", self.tomar)
+            w.bind("<B1-Motion>", self.mover)
+
+    def tomar(self, e):
+        self.punto = (e.x_root - self.winfo_x(), e.y_root - self.winfo_y())
+
+    def mover(self, e):
+        self.geometry("+%d+%d" % (e.x_root - self.punto[0], e.y_root - self.punto[1]))
+
+    def agregar(self, texto):
+        ahora = time.monotonic()
+        if ahora - self.ultimo > 3:
+            self.frase = ""
+        self.ultimo = ahora
+        self.frase = (self.frase + texto).replace("\n", " ")
+        if len(self.frase) > 125:  # dos líneas: quedan las últimas palabras
+            self.frase = self.frase[-110:].split(" ", 1)[-1]
+        self.letrero.configure(text=self.frase.strip())
+
+    def limpiar(self):
+        if self.frase and time.monotonic() - self.ultimo > 7:
+            self.frase = ""
+            self.letrero.configure(text="")
+
+
 class App(ctk.CTk):
     def __init__(self, sd, conectar, llaves):
         super().__init__(fg_color=MARFIL)
+        self.ordenes = queue.SimpleQueue()
         self.sd, self.conectar, self.llaves = sd, conectar, llaves
         self.reunion, self.comienzo, self.lista, self.cables = None, None, [], []
         self.title("DeltaX Reuniones")
@@ -49,8 +95,10 @@ class App(ctk.CTk):
         self._principal()
         self._textos()
         self._audio()
+        self.barra = Subtitulos(self)
         self.buscar_equipos()
         self._reloj()
+        self._vaciar()
 
     # Pantalla
     def tarjeta(self, padre=None, **k):
@@ -90,6 +138,9 @@ class App(ctk.CTk):
         self.todos = ctk.CTkSwitch(medio, text="Interpretar para todos", font=cuerpo(15), text_color=TINTA,
                                    progress_color=VERDE, command=self.cambiar_todos)
         self.todos.pack(anchor="w", pady=(10, 0))
+        self.subtitulos = ctk.CTkSwitch(medio, text="Subtítulos sobre la reunión", font=cuerpo(15), text_color=TINTA,
+                                        progress_color=VERDE, command=self.cambiar_subtitulos)
+        self.subtitulos.pack(anchor="w", pady=(8, 0))
         lado = ctk.CTkFrame(caja, fg_color="transparent")
         lado.grid(row=0, column=2, padx=20, pady=16)
         self.motor = ctk.CTkSegmentedButton(lado, values=["Google", "OpenAI"], font=cuerpo(14, "bold"), height=36,
@@ -254,8 +305,8 @@ class App(ctk.CTk):
             texto.configure(state="disabled")
         self.reunion = Reunion(
             self.sd, self.conectar, motor, clave, equipos["microfono"], equipos["audifonos"], equipos["hacia"],
-            equipos["desde"], lambda q, t: self.after(0, self.escribir, q, t),
-            lambda e: self.after(0, self.avisar, e), lambda m: self.after(0, self.terminado, m),
+            equipos["desde"], lambda q, t: self.pasar(self.escribir, q, t),
+            lambda e: self.pasar(self.avisar, e), lambda m: self.pasar(self.terminado, m),
             para_todos=bool(self.todos.get()))
         self.comienzo = time.monotonic()
         self.ocupado(True)
@@ -267,6 +318,13 @@ class App(ctk.CTk):
             self.b_detener.configure(state="disabled")
             self.decir("Terminando la última frase", "aviso")
             self.reunion.detener()
+
+    def cambiar_subtitulos(self):
+        if self.subtitulos.get():
+            self.barra.deiconify()
+            self.barra.lift()
+        else:
+            self.barra.withdraw()
 
     def cambiar_todos(self):
         if self.reunion:
@@ -287,6 +345,8 @@ class App(ctk.CTk):
     def escribir(self, quien, texto):
         if quien not in self.cajas:
             return
+        if quien == "reunion":
+            self.barra.agregar(texto)
         caja, _, ultimo = self.cajas[quien]
         ahora = time.monotonic()
         abajo = caja.yview()[1] > 0.98
@@ -319,8 +379,22 @@ class App(ctk.CTk):
                     aviso = ("Sonido correcto", "ok")
             except Exception:
                 aviso = ("No se pudo probar. Revisa micrófono y audífonos", "mal")
-            self.after(0, lambda: (self.ocupado(False), self.decir(*aviso)))
+            self.pasar(lambda: (self.ocupado(False), self.decir(*aviso)))
         threading.Thread(target=trabajo, daemon=True).start()
+
+    def pasar(self, orden, *datos):
+        """Desde otros hilos: deja la orden y sigue. El audio nunca espera a la pantalla."""
+        self.ordenes.put((orden, datos))
+
+    def _vaciar(self):
+        limite = time.monotonic() + 0.05
+        while not self.ordenes.empty() and time.monotonic() < limite:
+            orden, datos = self.ordenes.get()
+            try:
+                orden(*datos)
+            except Exception:
+                self.report_callback_exception(*sys.exc_info())
+        self.after(30, self._vaciar)
 
     def _reloj(self):
         if self.comienzo:
@@ -329,6 +403,7 @@ class App(ctk.CTk):
                                   else "%02d:%02d" % (s // 60, s % 60))
         for clave, (_, barra, _) in self.cajas.items():
             barra.set(min(1, self.reunion.niveles[clave] / 4000) if self.reunion else 0)
+        self.barra.limpiar()
         self.after(150, self._reloj)
 
     def salir(self):

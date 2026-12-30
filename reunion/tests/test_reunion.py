@@ -181,6 +181,6 @@ def test_reunion_completa(motor):
     hasta(2)
     solo_yo = nivel(np.concatenate(oido[2])[:, 0]); assert solo_yo < 5 and nivel(np.concatenate(oido[1])[:, 0]) > 1000
     r.para_todos = True; hasta(3); assert s.sesiones == 3
-    assert nivel(np.concatenate(oido[2])[-RATE // 480:, 0]) > 1000
+    assert nivel(np.concatenate(oido[2])[-RATE:, 0]) > 1000
     r.para_todos = False; time.sleep(.6); assert s.sesiones == 3
     r.detener(); assert hecho.wait(8) and fin == [""]

@@ -15,6 +15,10 @@ EN CADA REUNIÓN
 "Interpretar para todos" hace que los demás también oigan la traducción de lo que
 dicen otros participantes. Abre una traducción más y gasta más saldo.
 
+"Subtítulos sobre la reunión" muestra en español lo que dicen en inglés. Arrastra la
+barra para moverla. Usa el mismo texto de la traducción: no agrega retraso ni gasto.
+Si alguien habla en español, no hay subtítulo porque no hay nada que traducir.
+
 Avisa a los participantes: Google u OpenAI procesa la voz de la reunión.
 La voz original baja cuando hay traducción. Al cambiar de idioma tarda unos segundos
 en ajustarse.
