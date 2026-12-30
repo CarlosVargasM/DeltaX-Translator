@@ -59,7 +59,7 @@ class Servidor:
                                                         "outputTranscription": {"text": "hola"}}}))
 
 
-async def correr(motor, servidor, bloques=30, ajustar=lambda m: None, cada=.01):
+async def correr(motor, servidor, sesiones=1, ajustar=lambda m: None, bloques=30):
     audio, estados = [], []
     async with serve(servidor, "127.0.0.1", 0) as s:
         puerto = s.sockets[0].getsockname()[1]
@@ -70,9 +70,13 @@ async def correr(motor, servidor, bloques=30, ajustar=lambda m: None, cada=.01):
         if m.callado: m.callado = .3
         c = Canal(m, conectar, audio.append, lambda t: None, estados.append, espera=.02)
         t = asyncio.create_task(c.ejecutar())
-        for i in range(bloques):
-            if t.done(): break
-            c.enviar((VOZ if i % 10 < 3 else CALLA).tobytes()); await asyncio.sleep(cada)
+        i = despues = servidor.enviados = 0
+        limite = time.monotonic() + 40  # abrir una conexión puede tardar en Windows
+        while despues < bloques and not t.done() and time.monotonic() < limite:
+            c.enviar((VOZ if i % 10 < 3 else CALLA).tobytes()); await asyncio.sleep(.03)
+            i += 1
+            despues += estados.count("activo") >= sesiones
+        servidor.enviados = i
         await asyncio.sleep(.1); c.detener(); await asyncio.wait_for(t, 10)
     return audio, estados
 
@@ -80,21 +84,21 @@ async def correr(motor, servidor, bloques=30, ajustar=lambda m: None, cada=.01):
 def test_entrega_ultima_frase(motor):
     s = Servidor(motor)
     audio, _ = asyncio.run(correr(motor, s))
-    assert s.recibido == 30 and audio[-1] == s.final and s.sesiones == 1
+    assert s.recibido == s.enviados and audio[-1] == s.final and s.sesiones == 1
 
 @pytest.mark.parametrize("motor", [OpenAI, Google])
 def test_reconecta(motor):
     s = Servidor(motor, cae={1, 2})
-    _, estados = asyncio.run(correr(motor, s))
-    assert s.sesiones == 3 and "reconectando" in estados and estados[-1] == "activo" and s.recibido >= 24
+    _, estados = asyncio.run(correr(motor, s, 3))
+    assert s.sesiones == 3 and "reconectando" in estados and estados[-1] == "activo" and s.recibido >= 30
 
 @pytest.mark.parametrize("motor", [OpenAI, Google])
 def test_renueva_sin_perder_audio(motor):
-    def corto(m): m.renovar, m.limite = .25, .5
+    def corto(m): m.renovar, m.limite = .5, 1
     s = Servidor(motor)
-    audio, estados = asyncio.run(correr(motor, s, 120, corto))
-    assert s.sesiones >= 3 and s.recibido == 120 and "reconectando" not in estados
-    assert audio.count(s.final) == s.sesiones and len(audio) == 120 + s.sesiones
+    audio, estados = asyncio.run(correr(motor, s, 3, corto))
+    assert s.sesiones >= 3 and s.recibido == s.enviados and "reconectando" not in estados
+    assert audio.count(s.final) == s.sesiones and len(audio) == s.enviados + s.sesiones
 
 @pytest.mark.parametrize("codigo", ["invalid_api_key", "insufficient_quota"])
 def test_error_definitivo(codigo):
@@ -164,14 +168,19 @@ def test_reunion_completa(motor):
     s, fin, listo = Servidor(motor), [], threading.Event()
     async def servidor():
         async with serve(s, "127.0.0.1", 0) as x:
-            s.puerto = x.sockets[0].getsockname()[1]; listo.set(); await asyncio.sleep(9)
+            s.puerto = x.sockets[0].getsockname()[1]; listo.set(); await asyncio.sleep(60)
     threading.Thread(target=lambda: asyncio.run(servidor()), daemon=True).start(); listo.wait()
     hecho = threading.Event()
     r = Reunion(sd, lambda u, **k: connect(f"ws://127.0.0.1:{s.puerto}", **k), motor.nombre, "k", 0, 1, 2, 5,
                 lambda *a: None, lambda e: None, lambda m: (fin.append(m), hecho.set()))
-    r.iniciar(); time.sleep(1.5)
+    r.iniciar()
+    def hasta(n):
+        limite = time.monotonic() + 15
+        while len([e for e in r.estados.values() if e == "activo"]) < n and time.monotonic() < limite: time.sleep(.05)
+        time.sleep(1.5)
+    hasta(2)
     solo_yo = nivel(np.concatenate(oido[2])[:, 0]); assert solo_yo < 5 and nivel(np.concatenate(oido[1])[:, 0]) > 1000
-    r.para_todos = True; time.sleep(1.5); assert s.sesiones == 3
+    r.para_todos = True; hasta(3); assert s.sesiones == 3
     assert nivel(np.concatenate(oido[2])[-RATE // 480:, 0]) > 1000
     r.para_todos = False; time.sleep(.6); assert s.sesiones == 3
     r.detener(); assert hecho.wait(8) and fin == [""]
