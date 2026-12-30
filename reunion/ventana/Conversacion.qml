@@ -42,7 +42,7 @@ Item {
             id: revision
             visible: puente.porEnviar.length > 0 || puente.traduciendoTexto
             width: parent.width; height: contenido.implicitHeight + 24
-            radius: Tema.radioMedio; color: Tema.blanco; border.width: 1; border.color: Tema.borde
+            radius: Tema.radioMedio; color: Tema.hoja; border.width: 1; border.color: Tema.borde
             Column {
                 id: contenido
                 x: 12; y: 12; width: parent.width - 24; spacing: Tema.e2

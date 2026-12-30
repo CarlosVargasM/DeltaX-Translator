@@ -25,11 +25,11 @@ Flickable {
         Interruptor { width: parent.width; text: "Acoplar a los bordes"; checked: puente.acoplar; onToggled: puente.acoplar = checked }
         Column {
             width: parent.width; spacing: 2
-            Texto { text: "Opacidad " + Math.round(puente.opacidad * 100) + " %" }
+            Texto { text: "Transparencia " + Math.round((1 - puente.opacidad) * 100) + " %" }
             Slider {
                 id: s
-                width: parent.width; from: 0.7; to: 1; stepSize: 0.05; value: puente.opacidad; onMoved: puente.opacidad = value
-                Accessible.name: "Opacidad"
+                width: parent.width; from: 0; to: 0.3; stepSize: 0.05; value: 1 - puente.opacidad; onMoved: puente.opacidad = 1 - value
+                Accessible.name: "Transparencia"
                 background: Rectangle { y: s.height / 2 - 2; width: s.width; height: 4; radius: 2; color: Tema.salvia; Rectangle { width: s.visualPosition * parent.width; height: 4; radius: 2; color: Tema.verde } }
                 handle: Rectangle { x: s.visualPosition * (s.width - 20); y: s.height / 2 - 10; width: 20; height: 20; radius: 10; color: Tema.blanco; border.width: s.visualFocus ? 2 : 1; border.color: s.visualFocus ? Tema.verde : Tema.gris }
             }

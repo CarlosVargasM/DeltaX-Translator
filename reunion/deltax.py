@@ -156,7 +156,7 @@ class Puente(QObject):
     ayudaAtajos, ayudaAtajosCambio = propiedad(str, "ayudaAtajos", "")
     miIdioma, miIdiomaCambio = propiedad(str, "miIdioma", "español")
     otroIdioma, otroIdiomaCambio = propiedad(str, "otroIdioma", "inglés")
-    opacidad, opacidadCambio = propiedad(float, "opacidad", 1.0, None, True)
+    opacidad, opacidadCambio = propiedad(float, "opacidad", 0.8, None, True)
     siempreVisible, siempreVisibleCambio = propiedad(bool, "siempreVisible", True, None, True)
     acoplar, acoplarCambio = propiedad(bool, "acoplar", True, None, True)
     motor, motorCambio = propiedad(str, "motor", "Google", "_claves", True)

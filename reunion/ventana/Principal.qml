@@ -24,7 +24,7 @@ Window {
             anchors.fill: panel
             anchors.margins: -(index + 1) * 2
             radius: panel.radius + (index + 1) * 2
-            color: Qt.rgba(0.004, 0.106, 0.09, 0.035)
+            color: Tema.cristal ? Qt.rgba(1, 1, 1, 0.05) : Qt.rgba(0.004, 0.106, 0.09, 0.035)   // halo claro con cristal, sombra sin él
         }
     }
 
@@ -33,12 +33,22 @@ Window {
         anchors.fill: parent
         anchors.margins: w.aire
         radius: w.burbuja ? height / 2 : Tema.radio
-        color: Qt.rgba(Tema.marfil.r, Tema.marfil.g, Tema.marfil.b, w.burbuja ? 1 : puente.opacidad)
+        color: Tema.cristal ? "transparent" : Tema.marfil
         border.width: 1
-        border.color: puente.hablando ? Tema.verde : Tema.borde
+        border.color: puente.hablando ? Tema.verde : Tema.cristal ? Qt.rgba(1, 1, 1, 0.9) : Tema.borde
         Behavior on border.color { ColorAnimation { duration: Tema.medio } }
         clip: true
 
+        // Cristal tipo nube: blanco translúcido, más denso arriba, con un velo suave donde va el texto
+        Rectangle {
+            visible: Tema.cristal
+            anchors.fill: parent; anchors.margins: 1; radius: Math.max(1, panel.radius - 1)
+            gradient: Gradient {
+                GradientStop { position: 0; color: Qt.rgba(1, 1, 1, Math.min(0.94, puente.opacidad + 0.14)) }
+                GradientStop { position: 0.35; color: Qt.rgba(0.99, 1, 0.985, puente.opacidad + 0.04) }
+                GradientStop { position: 1; color: Qt.rgba(0.96, 0.985, 0.965, puente.opacidad) }
+            }
+        }
         // Mover: arrastrar cualquier zona libre
         MouseArea {
             anchors.fill: parent

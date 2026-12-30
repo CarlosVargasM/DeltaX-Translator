@@ -14,7 +14,7 @@ AbstractButton {
     Behavior on scale { NumberAnimation { duration: Tema.rapido; easing.type: Easing.OutCubic } }
     background: Rectangle {
         radius: Tema.radioMedio
-        color: b.principal ? (b.hovered ? Tema.verdeFuerte : Tema.verde) : b.hovered ? Tema.salvia : Tema.blanco
+        color: b.principal ? (b.hovered ? Tema.verdeFuerte : Tema.verde) : b.hovered ? Tema.salvia : Tema.hoja
         border.width: b.visualFocus ? 2 : b.principal ? 0 : 1
         border.color: b.visualFocus ? Tema.tinta : Tema.borde
         Behavior on color { ColorAnimation { duration: Tema.rapido } }

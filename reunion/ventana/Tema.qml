@@ -10,17 +10,20 @@ QtObject {
     readonly property color verde: "#037454"
     readonly property color verdeFuerte: "#025C43"
     readonly property color ocre: "#9B6E17"
-    readonly property color ocreTexto: "#79530D"
+    readonly property bool cristal: opacidad < 0.95
+    readonly property color ocreTexto: cristal ? "#5E3F08" : "#79530D"
     // Neutros y superficies
     readonly property color blanco: "#FFFFFF"
+    readonly property color hoja: cristal ? "#D9FFFFFF" : "#FFFFFF"        // superficies sobre el cristal
+    readonly property color respuesta: cristal ? "#D9F7EBD2" : "#F5EDDC"
     readonly property color crema: "#FDFAF3"
     readonly property color arena: "#F5EDDC"
     readonly property color salvia: "#DCE6DB"
     readonly property color borde: "#CDD6C8"
     property real opacidad: 1
-    readonly property color gris: opacidad < 0.9 ? tinta : "#5A625C"   // con transparencia, el gris perdería lectura
+    readonly property color gris: cristal ? "#2E3B36" : "#5A625C"   // con transparencia, el gris perdería lectura
     // Semánticos
-    readonly property color critico: "#8D302A"
+    readonly property color critico: cristal ? "#7A2520" : "#8D302A"
     readonly property color criticoFondo: "#F6E1DE"
     // Letra
     readonly property string titulo: "Montserrat"

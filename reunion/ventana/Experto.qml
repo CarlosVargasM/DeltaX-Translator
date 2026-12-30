@@ -51,7 +51,7 @@ Item {
                 Texto { width: parent.width; visible: text.length > 0 && text !== e.t.question; text: e.t.original || ""; font.pixelSize: Tema.t1; color: Tema.gris }
             }
             Rectangle {
-                width: parent.width; radius: Tema.radioMedio; color: Tema.arena
+                width: parent.width; radius: Tema.radioMedio; color: Tema.respuesta
                 height: resp.implicitHeight + 28
                 opacity: puente.pensando ? 0.5 : 1
                 Behavior on opacity { NumberAnimation { duration: Tema.rapido } }
