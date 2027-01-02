@@ -1,0 +1,110 @@
+name: Publish release
+# Runs when .github/release-version changes. Nothing is published unless every check passes.
+on:
+  push:
+    paths: ['.github/release-version']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r reunion/requirements.txt pyinstaller pytest
+      - name: Pruebas
+        working-directory: reunion
+        run: python -m pytest -q tests
+      - name: Modelo de voces (3D-Speaker CAM++, Apache-2.0)
+        working-directory: reunion
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx -OutFile voces.onnx
+          if ((Get-FileHash voces.onnx -Algorithm SHA256).Hash -ne '53CAB20BA8F2EB2F6E2D89ECC18E88EF3222169B61B4419CBC13666744A4574B') { throw 'El modelo no coincide' }
+      - name: Empaquetar
+        working-directory: reunion
+        run: >-
+          pyinstaller --noconfirm --onedir --windowed --noupx --name DeltaX-Translator --icon icono.png
+          --add-data "ventana;ventana" --add-data "fonts;fonts" --add-data "logo.png;." --add-data "icono.png;." --add-data "voces.onnx;."
+          --add-data "LEEME.txt;." --collect-all sherpa_onnx --collect-data docx --collect-data pptx
+          --collect-submodules keyring.backends --copy-metadata keyring
+          --hidden-import pyaudiowpatch --hidden-import PySide6.QtQuickControls2
+          deltax.py
+      - name: Instalador y ZIP
+        shell: pwsh
+        run: |
+          $v = (Get-Content .github/release-version).Trim()
+          Copy-Item reunion/LEEME.txt reunion/dist/DeltaX-Translator/
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y }
+          & $iscc "/DVersion=$v" installer\DeltaX-Translator.iss
+          if ($LASTEXITCODE) { throw 'No se pudo crear el instalador' }
+          Compress-Archive -Path reunion/dist/DeltaX-Translator -DestinationPath "salida/DeltaX-Translator-$v-Windows-x64-portable.zip"
+      - name: Instalar y abrir como en un equipo sin Python
+        shell: pwsh
+        env:
+          COMPROBACION: ${{ github.workspace }}\comprobacion.txt
+          COMPROBAR_SERVICIOS: '1'
+        run: |
+          $setup = (Get-Item salida\*Instalador.exe).FullName
+          $p = Start-Process $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CURRENTUSER','/DIR=C:\DeltaX\Traductor' -Wait -PassThru
+          if ($p.ExitCode) { throw "El instalador terminó con $($p.ExitCode)" }
+          foreach ($f in 'DeltaX-Translator.exe','_internal\python312.dll','_internal\vcruntime140.dll') {
+            if (-not (Test-Path "C:\DeltaX\Traductor\$f")) { throw "Falta $f" }
+          }
+          $env:PATH = 'C:\Windows\System32;C:\Windows'
+          Remove-Item Env:PYTHONHOME, Env:PYTHONPATH, Env:pythonLocation -ErrorAction SilentlyContinue
+          $p = Start-Process C:\DeltaX\Traductor\DeltaX-Translator.exe -ArgumentList '--comprobar' -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw 'El programa no respondió' }
+          $r = Get-Content $env:COMPROBACION
+          Write-Output $r
+          if ($r -ne 'ok') { throw $r }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          path: salida/
+          if-no-files-found: error
+  android:
+    uses: ./.github/workflows/android-v4-emulator.yml
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/*.test.mjs
+      - run: npm install --no-save playwright@1 && npx playwright install --with-deps chromium
+      - run: node tests/web-providers.browser.mjs
+        env:
+          WEB_DEVICE: '1'
+      - run: zip DeltaX-Translator-$(cat .github/release-version)-Web.zip index.html site.css site.mjs worker.mjs web-text.mjs providers.mjs keystore.mjs settings.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-web
+          path: '*-Web.zip'
+          if-no-files-found: error
+  publish:
+    needs: [windows, android, web]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=$(cat .github/release-version)
+          cp out/DeltaX-Translator-Android-apk/app-debug.apk out/DeltaX-Translator-$v-Android.apk
+          cd out && sha256sum *.apk release-windows/* release-web/* | sed 's#release-[a-z]*/##' > SHA256.txt
+          gh release create "v$v" --target "$GITHUB_SHA" --title "DeltaX Translator $v" \
+            --notes-file "$GITHUB_WORKSPACE/installer/notas.md" \
+            *.apk release-windows/* release-web/* SHA256.txt

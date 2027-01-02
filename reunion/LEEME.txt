@@ -1,8 +1,17 @@
 DeltaX Translator - ventana flotante para Google Meet, Teams y Zoom
 
+INSTALACIÓN
+Usa el Instalador (recomendado). No hace falta instalar Python. Si usas el ZIP,
+extráelo COMPLETO antes de abrir: el .exe necesita la carpeta _internal que va a
+su lado. El mensaje "Failed to load Python DLL" significa que falta esa carpeta o
+alguno de sus archivos; vuelve a instalar y revisa la cuarentena del antivirus.
+El instalador no está firmado: si Windows muestra SmartScreen, elige
+"Más información" y "Ejecutar de todas formas".
+
 PRIMERA VEZ
-1. Abre DeltaX-Translator. En Preparación elige Google u OpenAI y pega tu clave.
-   Experto necesita la clave de OpenAI.
+1. Abre DeltaX-Translator. En Preparación pega tu clave de Google o de OpenAI:
+   basta con una, y sirve también para Experto. Puedes elegir un proveedor
+   principal y otro secundario; el cambio automático solo ocurre si lo activas.
 2. Sin cables virtuales funciona el modo lectura: ves la traducción y las
    respuestas, y tú las dices en voz alta.
 3. Para que te oigan traducido, instala VB-CABLE y Hi-Fi Cable de vb-audio.com,

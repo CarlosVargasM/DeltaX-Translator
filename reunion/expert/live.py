@@ -7,8 +7,7 @@ from .context import extract
 from .listening import explain, same_speech
 from .meeting import MeetingContext
 from .rag_context import build_context, valid_citations
-from .research import request
-from .semantic import Embeddings, SemanticIndex, unit
+from .semantic import unit
 
 NOTES_SECONDS=45
 RECENT=40       # turns sent in full; older ones go in the running summary
@@ -34,26 +33,34 @@ def pieces(text,size=1200,overlap=150):
     return [p for p in out if p]
 
 class Documents:
-    """Local files, searchable by meaning. Fragments are sent to OpenAI."""
-    def __init__(self,key,transport=request):
-        self.key,self.transport=key,transport
-        self.index=SemanticIndex(Embeddings(key,transport))
-        self.names=[]
+    """Local files, searchable by meaning. Fragments are sent to the provider in use."""
+    def __init__(self,ia):
+        self.ia=ia; self.chunks=[]; self.vectors={}; self.names=[]
     def add(self,path):
         name=Path(path).name
         parts=pieces(extract(path))
         if not parts: raise ValueError("Documento sin texto")
-        items=[]
-        for i in range(0,len(parts),64):
-            batch=parts[i:i+64]
-            data=self.transport("https://api.openai.com/v1/embeddings",self.key,{"model":"text-embedding-3-small","input":batch})["data"]
-            for d in data:
-                n=i+d["index"]
-                items.append(({"source_type":"document","source_file":name,"chunk_index":n+1,"text":parts[n]},unit(d["embedding"])))
-        self.index.items.extend(items)
+        provider,vectors=self.ia.vectores(parts)
+        self._complete(provider)
+        self.vectors.setdefault(provider,[]).extend(unit(v) for v in vectors)
+        self.chunks+=[{"source_type":"document","source_file":name,"chunk_index":n+1,"text":t} for n,t in enumerate(parts)]
         self.names.append(name)
+    def _complete(self,provider):
+        """After a change of provider, its vectors are computed for the documents already read."""
+        have=self.vectors.setdefault(provider,[])
+        missing=[c["text"] for c in self.chunks[len(have):]]
+        if not missing: return
+        used,vectors=self.ia.vectores(missing)
+        if used!=provider: raise ValueError("Provider changed while indexing")
+        have.extend(unit(v) for v in vectors)
     def search(self,query,limit=5):
-        return [c for c in self.index.search(query,limit) if c["score"]>.25] if self.index.items else []
+        if not self.chunks or not query.strip(): return []
+        provider,(vector,)=self.ia.vectores([query])
+        self._complete(provider)
+        q=unit(vector)
+        ranked=sorted(((sum(a*b for a,b in zip(q,v)),i) for i,v in enumerate(self.vectors[provider])),reverse=True)
+        # The two services score similarity on different scales.
+        return [dict(self.chunks[i],score=s) for s,i in ranked[:limit] if s>(.25 if provider=="OpenAI" else .5)]
 
 STYLES={"Breve":"Una sola frase, directa.","Profesional":"De 1 a 3 frases, tono profesional y cordial.",
  "Técnica":"De 1 a 3 frases con los términos técnicos precisos.","Comercial":"De 1 a 3 frases que conecten con el beneficio para la otra parte, sin prometer de más.",

@@ -7,6 +7,7 @@ Flickable {
     Column {
         id: col
         x: Tema.e4; width: parent.width - 2 * Tema.e4; spacing: Tema.e4
+        Texto { width: parent.width; text: "Proveedor activo: " + puente.activo + " · " + puente.activoEstado; font.weight: Font.DemiBold; color: puente.activoMal ? Tema.ocreTexto : Tema.tinta }
         Row {
             spacing: Tema.e2; visible: puente.fase === "activa"
             Boton { text: puente.pausada ? "Seguir" : "Pausar"; icono: puente.pausada ? "play" : "pause"; onClicked: puente.pausar(!puente.pausada) }
@@ -18,7 +19,7 @@ Flickable {
             Boton { text: puente.miIdioma + " y " + puente.otroIdioma; icono: "arrow-left-right"; onClicked: puente.intercambiar() }
         }
         Interruptor { width: parent.width; text: "Revisar antes de decir"; detalle: "Tu voz traducida espera tu permiso"; checked: puente.revisar; enabled: puente.fase !== "activa" || puente.puedeHablar; onToggled: puente.revisar = checked }
-        Interruptor { width: parent.width; text: "Experto"; detalle: puente.expertoListo ? "Detecta preguntas y sugiere respuestas" : "Necesita la clave de OpenAI"; checked: puente.expertoActivo && puente.expertoListo; enabled: puente.expertoListo; onToggled: puente.expertoActivo = checked }
+        Interruptor { width: parent.width; text: "Experto"; detalle: puente.expertoListo ? "Detecta preguntas y sugiere respuestas" : "Necesita una clave de Google u OpenAI"; checked: puente.expertoActivo && puente.expertoListo; enabled: puente.expertoListo; onToggled: puente.expertoActivo = checked }
         Interruptor { width: parent.width; text: "Interpretar para todos"; detalle: "Los demás también oyen la traducción. Gasta más saldo"; checked: puente.paraTodos; enabled: puente.puedeHablar; onToggled: puente.paraTodos = checked }
         Rectangle { width: parent.width; height: 1; color: Tema.borde }
         Interruptor { width: parent.width; text: "Siempre visible"; checked: puente.siempreVisible; onToggled: puente.siempreVisible = checked }

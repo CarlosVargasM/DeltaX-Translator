@@ -5,12 +5,12 @@ import android.os.Looper
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
 
-class RestartController(private val screen: RestartScreen, credential: () -> String, private val pickDocument: () -> Unit) : AutoCloseable {
+class RestartController(private val screen: RestartScreen, private val manager: ProviderManager, private val pickDocument: () -> Unit) : AutoCloseable {
     private val ui = Handler(Looper.getMainLooper())
-    private val text = RestartTextEngine(credential)
+    private val text = RestartTextEngine(manager)
     private val prepared = RestartPreparedDiscourse(text)
-    private val speech = RestartSpeechEngine(credential, RestartPlayback())
-    private val live = RestartLiveEngine(credential, RestartPlayback())
+    private val speech = RestartSpeechEngine(manager, RestartPlayback())
+    private val live = RestartLiveEngine(manager, RestartPlayback())
     private val worker = Executors.newSingleThreadExecutor()
     private var session = RestartSession()
     private var generation = 0L
@@ -24,6 +24,7 @@ class RestartController(private val screen: RestartScreen, credential: () -> Str
             "resume" -> if(session.phase == RestartPhase.PAUSED) { speech.resume(); live.resume(); show(session.resume()) }
             "start" -> {
                 if(session.phase in listOf(RestartPhase.ACTIVE,RestartPhase.PREPARING,RestartPhase.PAUSED)) return
+                manager.newSession()
                 if(selected.mode != RestartMode.WRITING && selected.mode != RestartMode.PREPARED_DISCOURSE) {
                     val token = ++generation
                     show(selected.copy(phase=RestartPhase.IDLE).start().ready())

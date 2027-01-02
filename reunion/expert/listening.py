@@ -4,6 +4,7 @@ from difflib import SequenceMatcher
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 import numpy as np
+from proveedores import Fallo
 
 RATE=16000
 BLOCK=RATE//20  # 50 ms
@@ -62,6 +63,7 @@ class ServiceError(Exception):
 
 def explain(error):
     if isinstance(error,ServiceError): return error
+    if isinstance(error,Fallo): return ServiceError(str(error),error.tipo in ("clave","cuota","acceso"))
     if isinstance(error,HTTPError):
         try: detail=json.loads(error.read().decode("utf-8","replace")).get("error") or {}
         except Exception: detail={}
@@ -71,7 +73,7 @@ def explain(error):
         if error.code in (403,404): return ServiceError("Tu cuenta de OpenAI no tiene acceso a este modelo.",True)
         return ServiceError("OpenAI no respondió bien (código %d)."%error.code)
     if isinstance(error,OSError): return ServiceError("Sin conexión con OpenAI.")
-    return ServiceError("La respuesta de OpenAI no se pudo leer.")
+    return ServiceError("La respuesta del proveedor no se pudo leer.")
 
 def wav(samples):
     f=io.BytesIO()

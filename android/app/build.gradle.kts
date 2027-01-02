@@ -6,9 +6,9 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     namespace = "com.deltax.translator"; compileSdk = 35
-defaultConfig { applicationId = "com.deltax.translator"; minSdk = 26; targetSdk = 35; versionCode = 9; versionName = "0.9" } }
+defaultConfig { applicationId = "com.deltax.translator"; minSdk = 26; targetSdk = 35; versionCode = 11; versionName = "1.1.0" } }
 
-dependencies { implementation("com.squareup.okhttp3:okhttp:4.12.0"); implementation("com.google.mlkit:translate:17.0.3"); implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0") }
+dependencies { implementation("com.squareup.okhttp3:okhttp:4.12.0"); implementation("com.google.mlkit:translate:17.0.3"); implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0"); testImplementation("junit:junit:4.13.2"); testImplementation("org.json:json:20240303") }
 
 val generateBrandIcon by tasks.registering {
     val source = file("src/main/assets/deltax-icon.png.b64")

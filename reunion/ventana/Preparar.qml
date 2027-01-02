@@ -36,24 +36,42 @@ Window {
             Paso { numero: "1"; titulo: "Traductor"; listo: puente.hayClave }
             Row {
                 spacing: Tema.e2
+                Texto { text: "Principal"; width: 96; anchors.verticalCenter: parent.verticalCenter }
                 Repeater {
                     model: ["Google", "OpenAI"]
                     Boton { required property string modelData; text: modelData; icono: puente.motor === modelData ? "check" : ""; onClicked: puente.motor = modelData }
                 }
             }
             Row {
-                spacing: Tema.e2; width: parent.width
-                Campo { id: k; width: parent.width - 116; echoMode: TextInput.Password
-                        placeholderText: puente.hayClave ? "Clave de " + puente.motor + " guardada" : "Pega tu clave de " + puente.motor; onAccepted: g.clicked() }
-                Boton { id: g; width: 108; text: "Guardar"; enabled: k.text.trim().length > 0; onClicked: { puente.guardarClave(puente.motor, k.text); k.text = "" } }
+                spacing: Tema.e2
+                Texto { text: "Secundario"; width: 96; anchors.verticalCenter: parent.verticalCenter }
+                Boton { text: "Ninguno"; icono: puente.secundario === "" ? "check" : ""; onClicked: puente.elegirSecundario("") }
+                Boton { property string otro: puente.motor === "Google" ? "OpenAI" : "Google"; text: otro; icono: puente.secundario === otro ? "check" : ""; onClicked: puente.elegirSecundario(otro) }
             }
-            Row {
-                visible: puente.motor === "Google"; spacing: Tema.e2; width: parent.width
-                Campo { id: k2; width: parent.width - 116; echoMode: TextInput.Password
-                        placeholderText: puente.expertoListo ? "Clave de OpenAI para Experto guardada" : "Clave de OpenAI, para Experto (opcional)"; onAccepted: g2.clicked() }
-                Boton { id: g2; width: 108; text: "Guardar"; enabled: k2.text.trim().length > 0; onClicked: { puente.guardarClave("OpenAI", k2.text); k2.text = "" } }
+            Interruptor { width: parent.width; text: "Cambiar automáticamente al secundario"; detalle: "Si el principal se queda sin cuota, sin conexión o no está disponible. Puede consumir saldo de la otra cuenta"; checked: puente.automatico && puente.secundario !== ""; enabled: puente.secundario !== ""; onToggled: puente.autorizarCambio(checked) }
+            Repeater {
+                model: ["Google", "OpenAI"]
+                Column {
+                    required property string modelData
+                    required property int index
+                    readonly property var dato: puente.proveedores[index]
+                    width: col.width; spacing: Tema.e2
+                    Texto { text: modelData + " · " + dato.estado; font.weight: Font.DemiBold; color: dato.mal ? Tema.critico : Tema.tinta }
+                    Row {
+                        spacing: Tema.e2; width: parent.width
+                        Campo { id: k; width: parent.width - 116; echoMode: TextInput.Password
+                                placeholderText: dato.clave ? "Clave de " + modelData + " guardada. Pega otra para cambiarla" : "Pega tu clave de " + modelData; onAccepted: g.clicked() }
+                        Boton { id: g; width: 108; text: "Guardar"; enabled: k.text.trim().length > 0 && !puente.comprobando; onClicked: { puente.guardarClave(modelData, k.text); k.text = "" } }
+                    }
+                    Row {
+                        spacing: Tema.e2; visible: dato.clave
+                        Boton { text: "Comprobar"; enabled: !puente.comprobando; onClicked: puente.comprobarClave(modelData) }
+                        Boton { text: "Eliminar"; icono: "trash-2"; peligro: true; enabled: !puente.comprobando; onClicked: puente.borrarClave(modelData) }
+                    }
+                }
             }
-            Texto { width: parent.width; font.pixelSize: Tema.t1; color: Tema.gris; text: "Las claves se guardan solo en este computador, en el Administrador de credenciales de Windows." }
+            Texto { width: parent.width; visible: text.length > 0; text: puente.avisoClave; font.weight: Font.DemiBold }
+            Texto { width: parent.width; font.pixelSize: Tema.t1; color: Tema.gris; text: "Basta con una clave. Se guardan solo en este computador, en el Administrador de credenciales de Windows." }
 
             Item { width: 1; height: 4 }
             Paso { numero: "2"; titulo: "Sonido"; listo: puente.sonidoListo }
@@ -94,7 +112,7 @@ Window {
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         height: 76; color: Tema.crema
         Rectangle { width: parent.width; height: 1; color: Tema.borde }
-        Texto { x: 40; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 300; text: puente.resumenListo; color: Tema.gris }
-        Boton { anchors { right: parent.right; rightMargin: 40; verticalCenter: parent.verticalCenter } principal: true; text: "Abrir ventana flotante"; enabled: puente.hayClave; onClicked: { p.hide(); puente.listo() } }
+        Texto { x: 40; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 300; text: puente.resumenListo; color: Tema.gris; wrapMode: Text.Wrap }
+        Boton { anchors { right: parent.right; rightMargin: 40; verticalCenter: parent.verticalCenter } principal: true; text: "Abrir ventana flotante"; onClicked: { p.hide(); puente.listo() } }
     }
 }

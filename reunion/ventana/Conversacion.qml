@@ -61,7 +61,7 @@ Item {
             anchors.fill: parent; spacing: Tema.e2
             Campo {
                 visible: !puente.hablando; width: parent.width - 56; height: 48
-                placeholderText: puente.expertoListo ? "Escribe en " + puente.miIdioma : "Escribir necesita la clave de OpenAI"
+                placeholderText: puente.expertoListo ? "Escribe en " + puente.miIdioma : "Escribir necesita una clave"
                 enabled: puente.fase === "activa" && puente.expertoListo
                 onAccepted: if (text.trim().length) { puente.escribir(text); text = "" }
             }

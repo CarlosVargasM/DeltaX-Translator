@@ -5,6 +5,7 @@ on:
       - android/**
       - .github/workflows/android-v4-emulator.yml
   workflow_dispatch:
+  workflow_call:
 jobs:
   interface:
     runs-on: ubuntu-latest
@@ -17,7 +18,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - run: gradle -p android :app:assembleDebug
+      - run: gradle -p android :app:assembleDebug :app:testDebugUnitTest
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -38,6 +39,12 @@ jobs:
             adb shell am start -W -n com.deltax.translator/.RestartActivity
             adb shell pidof com.deltax.translator
             python3 android/verify_interface.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DeltaX-Translator-Android-apk
+          retention-days: 7
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:

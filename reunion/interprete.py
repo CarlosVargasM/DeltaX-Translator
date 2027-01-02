@@ -10,6 +10,8 @@ from collections import deque
 
 import numpy as np
 
+from proveedores import Fallo
+
 RATE = 24000
 QUEUE_BLOCKS = 100  # 10 s de audio en bloques de 100 ms
 SILENCIO = 250
@@ -17,6 +19,14 @@ SILENCIO = 250
 
 class ErrorDefinitivo(Exception):
     """Reintentar no lo arregla: clave rechazada o cuenta sin saldo."""
+
+    def __init__(self, mensaje, tipo="clave"):
+        super().__init__(mensaje)
+        self.tipo = tipo
+
+
+class Inaccesible(ErrorDefinitivo):
+    """Varios intentos seguidos sin conectar: conviene probar con el proveedor secundario."""
 
 
 class OpenAI:
@@ -47,7 +57,7 @@ class OpenAI:
             if codigo == "invalid_api_key":
                 raise ErrorDefinitivo("La clave de OpenAI no es válida.")
             if codigo == "insufficient_quota":
-                raise ErrorDefinitivo("La cuenta de OpenAI no tiene saldo.")
+                raise ErrorDefinitivo("La cuenta de OpenAI no tiene saldo.", "cuota")
             raise ConnectionError("error del servicio")
         if tipo == "session.updated":
             yield "listo", None
@@ -135,7 +145,7 @@ class Google:
         if "api key" in bajo or "api_key" in bajo:
             raise ErrorDefinitivo("La clave de Google no es válida.")
         if "quota" in bajo or "billing" in bajo:
-            raise ErrorDefinitivo("La cuenta de Google llegó a su límite de uso o no tiene saldo.")
+            raise ErrorDefinitivo("La cuenta de Google llegó a su límite de uso o no tiene saldo.", "cuota")
         if codigo == 1007 and self.variante < 2:
             self.variante += 1
             return True
@@ -146,13 +156,18 @@ MOTORES = {"Google": Google, "OpenAI": OpenAI}
 
 
 class Canal:
-    def __init__(self, motor, conectar, al_audio, al_texto, al_estado, espera=1.0):
+    def __init__(self, motor, conectar, al_audio, al_texto, al_estado, espera=1.0, maximo=None):
+        self.maximo = maximo  # intentos fallidos seguidos antes de rendirse; None: reintenta siempre
+        self.fallidos, self.cuota = 0, False
         self.motor, self.conectar, self.espera = motor, conectar, espera
         self.al_audio, self.al_texto, self.al_estado = al_audio, al_texto, al_estado
         self.cola = deque(maxlen=QUEUE_BLOCKS)  # si la red se atasca, cae lo más viejo
         self.hay, self.fin = asyncio.Event(), asyncio.Event()
         self.pausa = 0
         self.cerrando = None  # sesión anterior que aún termina de hablar
+
+    def pendiente(self):
+        return list(self.cola)
 
     def enviar(self, pcm):
         """Se llama desde el mismo bucle asyncio."""
@@ -245,6 +260,7 @@ class Canal:
                 ws = receptor = None
                 try:
                     ws = await self._abrir()
+                    self.fallidos, self.cuota = 0, False
                     self.al_estado("activo")
                     sesion = {"renovar": False, "ultimo": 0.0, "espera": []}
                     receptor = asyncio.create_task(self._recibir(ws, sesion))
@@ -280,12 +296,17 @@ class Canal:
                         raise ErrorDefinitivo("La clave de " + self.motor.nombre + " no es válida.") from error
                     if http == 403:
                         raise ErrorDefinitivo("Tu cuenta de " + self.motor.nombre
-                                              + " no tiene acceso a la traducción de voz.") from error
+                                              + " no tiene acceso a la traducción de voz.", "acceso") from error
                     marco = getattr(error, "rcvd", None)
                     if marco is not None and self.motor.rechazo(marco.code, marco.reason or ""):
                         continue
                     if self.fin.is_set():
                         break
+                    self.fallidos += 1
+                    self.cuota = self.cuota or http == 429
+                    if self.maximo and (self.fallidos >= self.maximo or http == 429):
+                        tipo = "cuota" if self.cuota else "servicio" if http and http >= 500 else "conexion"
+                        raise Inaccesible("No se pudo conectar con " + self.motor.nombre + ".", tipo) from error
                     self.al_estado("reconectando")
                     pausa = min(self.espera * 2 ** intentos, 15)
                     intentos = min(intentos + 1, 6)
@@ -307,3 +328,44 @@ class Canal:
             if cierre and not cierre.done():
                 cierre.cancel()
                 await asyncio.gather(cierre, return_exceptions=True)
+
+
+class Relevo:
+    """Un canal que pasa al proveedor secundario cuando el que está en uso falla.
+
+    `crear(proveedor, maximo)` arma el Canal; los dos sentidos comparten el `gestor`.
+    """
+
+    def __init__(self, gestor, crear, avisar=lambda proveedor: None):
+        self.gestor, self.crear, self.avisar = gestor, crear, avisar
+        self.fin = False
+        self.usados = []
+        self.proveedor = gestor.activo
+        self.canal = self._nuevo()
+
+    def _nuevo(self):
+        quedan = [p for p in self.gestor.orden() if p not in self.usados and p != self.proveedor]
+        return self.crear(self.proveedor, 3 if quedan else None)
+
+    def enviar(self, pcm):
+        self.canal.enviar(pcm)
+
+    def detener(self):
+        self.fin = True
+        self.canal.detener()
+
+    async def ejecutar(self):
+        while True:
+            try:
+                return await self.canal.ejecutar()
+            except ErrorDefinitivo as error:
+                siguiente = self.gestor.fallo(Fallo(error.tipo, self.proveedor))
+                self.usados.append(self.proveedor)
+                if self.fin or not siguiente or siguiente in self.usados:
+                    raise
+                pendiente = self.canal.pendiente()
+                self.proveedor = siguiente
+                self.canal = self._nuevo()
+                for bloque in pendiente:
+                    self.canal.enviar(bloque)
+                self.avisar(siguiente)

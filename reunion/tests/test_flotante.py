@@ -30,7 +30,8 @@ def crear(app, tmp_path):
     def f(cables=True, claves=None, lectura=None, **k):
         a, s = escena.Audio(cables), escena.Servicio(escena.FRASES)
         p = deltax.Puente(a, s.conectar, escena.Llaves(**(claves or {"Google": "g", "OpenAI": "o"})), lectura,
-                          QSettings(str(tmp_path / "a.ini"), QSettings.IniFormat), escena.experto, lambda t: np.tile(escena.VOZ, 6), **k)
+                          QSettings(str(tmp_path / "a.ini"), QSettings.IniFormat), escena.experto, lambda t: np.tile(escena.VOZ, 6),
+                          abrir=escena.respuestas([]), **k)
         p.motor = "OpenAI"; m = deltax.montar(p); p.colocar(); p.buscarEquipos(); p.ventana.show(); vivos.append((p, m))
         p.audio, p.serv = a, s
         return p
@@ -115,7 +116,7 @@ def test_modos_tamano_y_recuerda_lugar(app, crear):
 
 def test_sin_claves(app, crear):
     p = crear(claves={"Nada": "x"}); p.iniciar(); assert p.preparar.isVisible() and p.fase == "lista"
-    p.guardarClave("OpenAI", " abc "); assert p.hayClave and p.expertoListo
+    p.guardarClave("OpenAI", " abc "); assert hasta(app, lambda: p.hayClave and p.expertoListo)
 
 def test_voz_despacio_conserva_el_tono():
     from voz import lento

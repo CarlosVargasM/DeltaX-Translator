@@ -19,6 +19,7 @@ class RestartScreen(context: Context, private val onAction: (String, RestartSess
     private val translated = TextView(context).apply { text = "Traducción"; setTextIsSelectable(true); minLines = 3 }
     private val status = TextView(context).apply { text = "Listo" }
     private var session = RestartSession()
+    private val provider = TextView(context)
     private val modeLabels = listOf("Escritura","Conversación","Discurso","Reunión")
     private val languageLabels = listOf("🇪🇸","🇬🇧","🇵🇪","🇸🇻","🇭🇹")
     private fun dp(value: Int) = (value * resources.displayMetrics.density + 0.5f).toInt()
@@ -57,6 +58,7 @@ class RestartScreen(context: Context, private val onAction: (String, RestartSess
         panel.addView(languages)
         target.setSelection(1)
         panel.addView(status)
+        panel.addView(provider)
         panel.addView(original)
         panel.addView(translated)
         var controls = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
@@ -79,8 +81,15 @@ class RestartScreen(context: Context, private val onAction: (String, RestartSess
                 }
             }, LinearLayout.LayoutParams(0, dp(56), 1f).apply { setMargins(dp(4),dp(2),dp(4),dp(2)) })
         }
+        panel.addView(Button(context).apply {
+            text = "Proveedores de IA"
+            isAllCaps = false
+            textSize = 14f
+            setOnClickListener { onAction("settings", session) }
+        })
         original.setOnFocusChangeListener { _, focused -> if (focused) original.post { original.requestRectangleOnScreen(android.graphics.Rect(0,0,original.width,original.height),false) } }
     }
+    fun showProvider(name: String, state: String) { provider.text = "Proveedor activo: $name · $state" }
     fun setImportedText(value: String) { modes.setSelection(2); discourseType.setSelection(1); original.setText(value) }
     fun render(value: RestartSession) {
         session = value

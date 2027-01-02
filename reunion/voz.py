@@ -6,6 +6,8 @@ from urllib.request import Request, urlopen
 
 import numpy as np
 
+from proveedores import Fallo, tipo_de
+
 LEER = "You are a voice actor. Say exactly the text you receive, word for word, and nothing else."
 
 
@@ -48,13 +50,23 @@ async def _openai(texto, clave, conectar):
                     raise ConnectionError("voz incompleta")
                 return b"".join(audio)
             elif e["type"] == "error":
-                raise ConnectionError((e.get("error") or {}).get("message", "error de voz"))
+                error = e.get("error") or {}
+                codigo = error.get("code") or error.get("type")
+                if codigo in ("invalid_api_key", "insufficient_quota"):
+                    raise Fallo("clave" if codigo == "invalid_api_key" else "cuota", "OpenAI")
+                raise ConnectionError(error.get("message", "error de voz"))
     finally:
         await ws.close()
 
 
 def hablar(texto, motor, clave, conectar=None):
-    crudo = _google(texto, clave) if motor == "Google" else asyncio.run(_openai(texto, clave, conectar))
+    try:
+        crudo = _google(texto, clave) if motor == "Google" else asyncio.run(_openai(texto, clave, conectar))
+    except Exception as error:
+        http = getattr(getattr(error, "response", None), "status_code", None)
+        if http and tipo_de(http):
+            raise Fallo(tipo_de(http), motor) from error
+        raise
     muestras = _muestras(crudo)
     if len(muestras) < 2400:
         raise ConnectionError("no llegó la voz")

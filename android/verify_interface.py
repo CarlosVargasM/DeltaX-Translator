@@ -50,6 +50,68 @@ def capture(filename):
     assert img.startswith(b"\x89PNG\r\n\x1a\n"), "Not a PNG"
     (OUT / filename).write_bytes(img)
 
+def contains(text, timeout=60):
+    end = time.time() + timeout
+    while time.time() < end:
+        for n in tree():
+            if text in (n.get("text") or ""):
+                return n.get("text")
+        adb("shell", "input", "swipe", "540", "1700", "540", "900", "400")
+        time.sleep(1)
+    raise AssertionError("Never showed: " + text)
+
+def up_to(label):
+    top(); top()
+    return find(label)
+
+def save_key(provider, value):
+    tap(up_to("Clave de " + provider))
+    adb("shell", "input", "text", value)
+    if "mInputShown=true" in adb("shell", "dumpsys", "input_method"):
+        adb("shell", "input", "keyevent", "BACK")
+        time.sleep(0.8)
+    tap(find("Guardar " + provider))
+
+def restart():
+    adb("shell", "am", "force-stop", "com.deltax.translator")
+    adb("shell", "am", "start", "-W", "-n", "com.deltax.translator/.RestartActivity")
+    time.sleep(2)
+    tap(find("Comenzar"))
+
+def network(state):
+    adb("shell", "svc", "wifi", state)
+    adb("shell", "svc", "data", state)
+    time.sleep(8)
+
+def providers():
+    """Settings without keys, real rejection of invalid keys, encrypted persistence and deletion."""
+    top()
+    tap(find("Proveedores de IA"))
+    find("Google · Sin clave"); find("OpenAI · Sin clave")
+    capture("06-proveedores-sin-claves.png")
+    for provider in ("Google", "OpenAI"):
+        save_key(provider, "invalid-key-for-testing")
+        contains("La clave de " + provider + " no es válida. No se guardó.")
+    capture("07-claves-invalidas.png")
+    network("disable")
+    save_key("Google", "offline-test-key-google")
+    contains("Clave de Google guardada. No se pudo comprobar")
+    save_key("OpenAI", "offline-test-key-openai")
+    contains("Clave de OpenAI guardada. No se pudo comprobar")
+    restart()
+    top()
+    assert match(tree(), "Google · Sin clave") is None
+    tap(find("Proveedores de IA"))
+    find("Google · Clave guardada"); find("OpenAI · Clave guardada")
+    capture("08-claves-tras-reiniciar.png")
+    tap(up_to("Eliminar Google"))
+    contains("Clave de Google eliminada.")
+    up_to("Google · Sin clave"); find("OpenAI · Clave guardada")
+    capture("09-una-eliminada.png")
+    network("enable")
+    tap(find("Cerrar"))
+    return ["settings without keys", "invalid keys rejected by both services", "keys persist after restart", "deleting one keeps the other"]
+
 report = {"android_api": adb("shell", "getprop", "ro.build.version.sdk").strip(), "screens": [], "scope": "native interface only; no audio or translation validation"}
 try:
     assert report["android_api"] == "36", report
@@ -81,6 +143,7 @@ try:
         adb("shell", "input", "keyevent", "BACK")
         time.sleep(0.8)
     report["languages"] = LANGUAGES
+    report["providers"] = providers()
     report["result"] = "pass"
 finally:
     capture("99-final.png")

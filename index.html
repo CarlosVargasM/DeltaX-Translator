@@ -151,7 +151,7 @@ body:not(.dx-exhibit-mode) #target{background:#E5EBDF}body:not(.dx-exhibit-mode)
 </head>
 <body><header><img src="https://raw.githubusercontent.com/CarlosVargasM/DeltaX-FinancialIntelligence/main/docs/logo-oficial.webp" alt="DeltaX"><b>DeltaX Translator</b></header>
 <main>
-<div><h1>Traductor de voz y texto</h1><p class="muted">La traducción se hace en este dispositivo. El texto y la voz no se envían a ningún servidor.</p></div>
+<div><h1>Traductor de voz y texto</h1><p class="muted" id="privacy">La traducción se hace en este dispositivo. El texto y la voz no se envían a ningún servidor.</p></div>
 <section><div class="pair">
 <label><span id="fromName">Español</span><textarea id="source" lang="es" placeholder="Escribe o habla"></textarea></label>
 <button id="swap" class="secondary" aria-label="Intercambiar idiomas">⇄</button>
@@ -159,5 +159,13 @@ body:not(.dx-exhibit-mode) #target{background:#E5EBDF}body:not(.dx-exhibit-mode)
 <div class="actions"><button id="translate">Traducir</button><button id="talk" class="secondary" aria-pressed="false">Hablar</button><button id="listen" class="secondary" disabled>Escuchar</button><button id="copy" class="secondary" disabled>Copiar</button></div>
 <label style="font-weight:400"><span><input type="checkbox" id="auto" checked> Leer la traducción en voz alta al hablar</span></label>
 <progress id="progress" max="1" value="0" hidden></progress><p id="status" role="status"></p></section>
-<section><h2>Aplicaciones</h2><p>Las versiones de Windows y Android, con conversación continua y más idiomas, están en desarrollo. <a href="https://github.com/CarlosVargasM/DeltaX-Translator">Ver el proyecto</a></p></section>
+<section><details id="ia"><summary>Proveedor de IA (opcional)</summary>
+<p class="muted">Sin claves, la página traduce gratis en este dispositivo. Si agregas la clave de Google o de OpenAI puedes usar cualquiera de las dos; su uso se cobra en tu cuenta.</p>
+<label>Proveedor principal<select id="primary"></select></label><label>Secundario (opcional)<select id="secondary"></select></label>
+<label style="font-weight:400"><span><input type="checkbox" id="automatic"> Cambiar automáticamente al secundario si el principal no tiene cuota, conexión o servicio</span></label>
+<div class="actions" style="align-items:flex-end"><label><span id="googleState">Google · Sin clave</span><input id="googleKey" type="password" autocomplete="off" placeholder="Clave de Google" aria-label="Clave de Google"></label><button id="googleSave">Guardar</button><button id="googleTest" class="secondary" disabled>Comprobar</button><button id="googleRemove" class="secondary" disabled>Eliminar</button></div>
+<div class="actions" style="align-items:flex-end"><label><span id="openaiState">OpenAI · Sin clave</span><input id="openaiKey" type="password" autocomplete="off" placeholder="Clave de OpenAI" aria-label="Clave de OpenAI"></label><button id="openaiSave">Guardar</button><button id="openaiTest" class="secondary" disabled>Comprobar</button><button id="openaiRemove" class="secondary" disabled>Eliminar</button></div>
+<p class="muted">Las claves se guardan cifradas solo en este navegador. No las guardes en un equipo compartido.</p>
+<p id="notice" role="status"></p></details><p id="active" class="muted"></p></section>
+<section><h2>Aplicaciones</h2><p>Versiones para Windows 11 y Android: <a href="https://github.com/CarlosVargasM/DeltaX-Translator/releases/latest">descargar la última versión</a>. <a href="https://github.com/CarlosVargasM/DeltaX-Translator">Ver el proyecto</a></p></section>
 </main></body></html>

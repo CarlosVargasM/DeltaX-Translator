@@ -10,7 +10,7 @@ import time
 
 import numpy as np
 
-from interprete import MOTORES, Canal, ErrorDefinitivo
+from interprete import MOTORES, Canal, ErrorDefinitivo, Relevo
 from mezcla import RATE, UMBRAL, Mezcla, nivel
 
 BLOQUE = RATE // 10
@@ -40,9 +40,11 @@ class Medidor:
 
 
 class Sesion:
-    def __init__(self, conectar, motor, clave, equipos, avisar, sd=None, lectura=None, mio="es", otro="en"):
+    def __init__(self, conectar, motor, clave, equipos, avisar, sd=None, lectura=None, mio="es", otro="en",
+                 gestor=None):
         """`avisar(tipo, dato)` llega desde otros hilos. `lectura(al_bloque, al_perder)` abre el sonido del PC."""
         self.sd, self.conectar, self.clave = sd, conectar, clave
+        self.gestor = gestor
         self.motor, self.equipos, self.avisar, self.lectura = MOTORES[motor], equipos, avisar, lectura
         self.mio, self.otro = mio, otro
         self.a_meet = Mezcla(baja=0.0, traduciendo=True)
@@ -163,7 +165,20 @@ class Sesion:
             self.avisar("texto", ("reunion", t))
 
         def canal(nombre, idioma, audio, texto):
-            return Canal(self.motor(idioma, self.clave), self.conectar, audio, texto, self._estado(nombre))
+            if self.gestor is None:
+                return Canal(self.motor(idioma, self.clave), self.conectar, audio, texto, self._estado(nombre))
+            relevo, estado = None, self._estado(nombre)
+
+            def cambiar(valor):
+                if relevo and valor == "activo":
+                    self.gestor.funciona(relevo.proveedor)
+                estado(valor)
+
+            def crear(proveedor, maximo):
+                motor = MOTORES[proveedor](idioma, self.gestor.clave(proveedor))
+                return Canal(motor, self.conectar, audio, texto, cambiar, maximo=maximo)
+            relevo = Relevo(self.gestor, crear, lambda p: self.avisar("proveedor", p))
+            return relevo
 
         def al_bucle(funcion, dato):
             try:

@@ -1,4 +1,7 @@
 import {resample,loudness} from './web-text.mjs';
+import {createManager,NAMES as PROVIDER} from './providers.mjs';
+import {loadStore} from './keystore.mjs';
+import {settings} from './settings.mjs';
 const $=id=>document.getElementById(id),NAME={es:'Español',en:'Inglés'},SIZE={speech:'reconocimiento de voz'};
 let from='es',to='en',next=0,recorder=null;const waiting=new Map(),worker=new Worker('worker.mjs',{type:'module'});
 function say(text,error=false){$('status').textContent=text;$('status').className=error?'error':''}
@@ -8,12 +11,16 @@ worker.onmessage=({data})=>{
 };
 worker.onerror=e=>{for(const w of waiting.values())w.reject(Error(e.message||'El motor no se pudo iniciar'));waiting.clear()};
 const ask=(message,transfer=[])=>new Promise((resolve,reject)=>{const id=++next;waiting.set(id,{resolve,reject});worker.postMessage({id,from,to,...message},transfer)});
+// Without storage (some private windows) the page keeps working; keys last until it is closed.
+const providers=loadStore().catch(()=>({keys:{},prefs:{},saveKey:async()=>{},savePrefs:async()=>{}})).then(store=>{const manager=createManager(store);settings(manager);return manager});
 function busy(on){for(const id of ['translate','swap'])$(id).disabled=on}
 function result(text){$('target').value=text;$('listen').disabled=!text||!('speechSynthesis' in window);$('copy').disabled=!text}
 async function translate(){
   const text=$('source').value.trim();if(!text){say('Escribe o habla algo para traducir.');return false}
   busy(true);say('Traduciendo…');
-  try{const t=performance.now();result(await ask({text}));$('progress').hidden=true;say('Traducido en '+((performance.now()-t)/1000).toLocaleString('es-CL',{maximumFractionDigits:1})+' s');return true}
+  try{
+    const manager=await providers,t=performance.now();result(await manager.translate(text,from,to,text=>ask({text})));$('progress').hidden=true;
+    say('Traducido en '+((performance.now()-t)/1000).toLocaleString('es-CL',{maximumFractionDigits:1})+' s'+(manager.active==='device'?'':' · '+PROVIDER[manager.active]));return true}
   catch(e){say('No se pudo traducir: '+e.message,true);return false}finally{busy(false)}
 }
 function speak(){const u=new SpeechSynthesisUtterance($('target').value);u.lang=to==='es'?'es-419':'en-US';const v=speechSynthesis.getVoices().find(v=>v.lang.startsWith(to));if(v)u.voice=v;speechSynthesis.cancel();speechSynthesis.speak(u)}

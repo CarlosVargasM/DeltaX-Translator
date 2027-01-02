@@ -17,11 +17,12 @@ from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
 import dispositivos
 import geometria as geo
-from expert.listening import Phrases, Transcriber, explain
+from expert.ia import IA
+from expert.listening import Phrases, explain
 from expert.live import Documents, LiveMeeting
-from expert.provider import OpenAIProvider
 from interprete import A16k
 from modelos import Filas
+from proveedores import ESTADOS, NOMBRES, Fallo, Gestor, urlopen, validar
 from sesion import Sesion
 
 AQUI = Path(getattr(sys, "_MEIPASS", Path(__file__).parent))
@@ -159,7 +160,15 @@ class Puente(QObject):
     opacidad, opacidadCambio = propiedad(float, "opacidad", 0.8, None, True)
     siempreVisible, siempreVisibleCambio = propiedad(bool, "siempreVisible", True, None, True)
     acoplar, acoplarCambio = propiedad(bool, "acoplar", True, None, True)
-    motor, motorCambio = propiedad(str, "motor", "Google", "_claves", True)
+    motor, motorCambio = propiedad(str, "motor", "Google", "_motor", True)
+    secundario, secundarioCambio = propiedad(str, "secundario", "")
+    automatico, automaticoCambio = propiedad(bool, "automatico", False)
+    proveedores, proveedoresCambio = propiedad("QVariantList", "proveedores", [])
+    activo, activoCambio = propiedad(str, "activo", "Google")
+    activoEstado, activoEstadoCambio = propiedad(str, "activoEstado", "Sin clave")
+    activoMal, activoMalCambio = propiedad(bool, "activoMal", False)
+    comprobando, comprobandoCambio = propiedad(bool, "comprobando", False)
+    avisoClave, avisoClaveCambio = propiedad(str, "avisoClave", "")
     hayClave, hayClaveCambio = propiedad(bool, "hayClave", False)
     sonidoListo, sonidoListoCambio = propiedad(bool, "sonidoListo", False)
     guiaSonido, guiaSonidoCambio = propiedad(str, "guiaSonido", "")
@@ -175,7 +184,7 @@ class Puente(QObject):
     leyendo, leyendoCambio = propiedad(bool, "leyendo", False)
     resumenListo, resumenListoCambio = propiedad(str, "resumenListo", "")
 
-    def __init__(self, sd, conectar, llaves, lectura=None, ajustes=None, crear_experto=None, voz=None):
+    def __init__(self, sd, conectar, llaves, lectura=None, ajustes=None, crear_experto=None, voz=None, abrir=urlopen):
         super().__init__()
         self._v = {}
         self.sd, self.conectar, self.llaves, self.lectura = sd, conectar, llaves, lectura
@@ -184,6 +193,9 @@ class Puente(QObject):
                              ("acoplar", bool), ("motor", str), ("estilo", str)):
             if self.ajustes.contains(nombre):
                 self._v[nombre] = self.ajustes.value(nombre, type=tipo)
+        self.gestor = Gestor(llaves, lambda n, d: self.ajustes.value(n, d), self.ajustes.setValue, SERVICIO, abrir)
+        self.gestor.al_cambiar = lambda: self.evento.emit("proveedores", None)
+        self._v["motor"] = self.gestor.principal
         self.crear_experto = crear_experto or self._crear_experto
         self.voz = voz or self._voz
         self.lineas = Filas(["quien", "hora", "texto", "original", "mio"], self)
@@ -363,23 +375,79 @@ class Puente(QObject):
     saliendo = False
 
     # ---- Preparación ----
-    def _clave(self, motor):
-        try:
-            return self.llaves.get_password(SERVICIO, motor) or ""
-        except Exception:
-            return ""
+    def _motor(self):
+        self.gestor.principal = self.motor
 
     def _claves(self):
-        self.hayClave = bool(self._clave(self.motor))
-        self.expertoListo = bool(self._clave("OpenAI"))
+        g = self.gestor
+        g.ajustar()
+        self._v_si_cambia("motor", g.principal)
+        self.secundario, self.automatico = g.secundario, g.automatico
+        self.hayClave = self.expertoListo = bool(g.orden())
+        self.proveedores = [{"nombre": p, "clave": bool(g.clave(p)), "estado": ESTADOS[g.estado(p)],
+                             "mal": g.estado(p) not in ("sin_clave", "guardada", "ok")} for p in NOMBRES]
+        estado = g.estado(g.activo)
+        self.activo, self.activoEstado = g.activo, ESTADOS[estado]
+        self.activoMal = estado not in ("guardada", "ok")
         self._textos()
+
+    def _v_si_cambia(self, nombre, valor):
+        if self._v.get(nombre) != valor:
+            self._v[nombre] = valor
+            getattr(self, nombre + "Cambio").emit()
+
+    def _ev_proveedores(self, _):
+        self._claves()
 
     @Slot(str, str)
     def guardarClave(self, motor, valor):
+        if self.comprobando or not valor.strip():
+            return
+        self.comprobando, self.avisoClave = True, "Comprobando la clave de %s" % motor
+
+        def listo(estado, e):
+            self.comprobando = False
+            if e:
+                self.avisoClave = "Windows no pudo guardar la clave"
+                self.decir(self.avisoClave, "mal")
+            elif estado == "clave":
+                self.avisoClave = "La clave de %s no es válida. No se guardó." % motor
+            elif estado == "ok":
+                self.avisoClave = "Clave de %s guardada y comprobada." % motor
+            else:
+                self.avisoClave = "Clave de %s guardada. No se pudo comprobar: %s." % (motor, ESTADOS[estado].lower())
+            self._claves()
+        self._en_hilo(lambda: self.gestor.guardar(motor, valor), listo)
+
+    @Slot(str)
+    def comprobarClave(self, motor):
+        if self.comprobando:
+            return
+        self.comprobando, self.avisoClave = True, "Comprobando la clave de %s" % motor
+
+        def listo(estado, e):
+            self.comprobando = False
+            self.avisoClave = "%s: %s." % (motor, ESTADOS["servicio" if e else estado])
+            self._claves()
+        self._en_hilo(lambda: self.gestor.comprobar(motor), listo)
+
+    @Slot(str)
+    def borrarClave(self, motor):
         try:
-            self.llaves.set_password(SERVICIO, motor, valor.strip())
+            self.gestor.borrar(motor)
+            self.avisoClave = "Clave de %s eliminada." % motor
         except Exception:
-            self.decir("Windows no pudo guardar la clave", "mal")
+            self.avisoClave = "Windows no pudo eliminar la clave"
+        self._claves()
+
+    @Slot(str)
+    def elegirSecundario(self, motor):
+        self.gestor.secundario = motor
+        self._claves()
+
+    @Slot(bool)
+    def autorizarCambio(self, si):
+        self.gestor.automatico = si
         self._claves()
 
     def _textos(self):
@@ -387,14 +455,14 @@ class Puente(QObject):
         if self.fase == "activa":
             self.invitacion = "Escuchando. Aquí verás en %s lo que digan en %s." % (self.miIdioma, self.otroIdioma)
         elif not self.hayClave:
-            self.invitacion = "Falta la clave de %s. Ábrela en Opciones, Preparación." % self.motor
+            self.invitacion = "Falta una clave de Google u OpenAI. Agrégala en Opciones, Preparación."
         else:
             self.invitacion = "Entra a tu reunión y pulsa el botón verde para empezar."
-        self.invitacionExperto = ("Experto necesita la clave de OpenAI. Agrégala en Preparación." if not self.expertoListo
+        self.invitacionExperto = ("Experto necesita una clave de Google u OpenAI. Agrégala en Preparación." if not self.expertoListo
                                   else "Experto está apagado. Enciéndelo en Opciones." if not self.expertoActivo
                                   else "Cuando pregunten algo, aquí verás la pregunta y qué responder. Solo tú lo ves.")
         voz = "Podrás oír y hablar" if self.sonidoListo else "Modo lectura: verás la traducción escrita"
-        self.resumenListo = voz if self.hayClave else "Falta la clave de " + self.motor
+        self.resumenListo = voz if self.hayClave else "Sin claves: puedes mirar la ventana, pero no traducir"
 
     @Slot()
     def buscarEquipos(self):
@@ -449,7 +517,7 @@ class Puente(QObject):
     @Slot("QVariantList")
     def agregarDocumentos(self, urls):
         rutas = [QUrl(u).toLocalFile() for u in urls]
-        docs = self.docs = self.docs or Documents(self._clave("OpenAI"))
+        docs = self.docs = self.docs or Documents(IA(self.gestor))
         self.leyendo = True
 
         def trabajo():
@@ -475,17 +543,18 @@ class Puente(QObject):
 
     # ---- Reunión ----
     def _crear_experto(self, avisar):
-        clave = self._clave("OpenAI")
         from expert.voices import Voices
-        return LiveMeeting(OpenAIProvider(key=clave, effort="none"), Transcriber(clave), avisar, objective=self.objetivo.strip(),
+        ia = IA(self.gestor)
+        return LiveMeeting(ia.pensar, ia.transcribir, avisar, objective=self.objetivo.strip(),
                            documents=self.docs, voices=Voices(self.voces) if self.voces else None, style=self.estilo)
 
     @Slot()
     def iniciar(self):
         if self.fase != "lista":
             return
-        clave = self._clave(self.motor)
-        if not clave:
+        self.gestor.caidos = {}  # cada reunión vuelve a intentar primero con el principal
+        self.relevado = ""
+        if not self.gestor.orden():
             self.abrirPreparar()
             return
         lectura = None if self.sonidoListo else self.lectura
@@ -499,7 +568,9 @@ class Puente(QObject):
         self.tarjeta, self.tarjetas, self.posicion, self.nuevas = {}, 0, 0, 0
         equipos = self._equipos() if self.sonidoListo else {
             "audifonos": self.sals[self.salida]["id"] if self.sals else None}
-        self.sesion = Sesion(self.conectar, self.motor, clave, equipos, self.evento.emit, self.sd, lectura, self.mio, self.otro)
+        motor = self.gestor.activo
+        self.sesion = Sesion(self.conectar, motor, self.gestor.clave(motor), equipos, self.evento.emit, self.sd, lectura,
+                             self.mio, self.otro, self.gestor)
         self.puedeHablar = self.sonidoListo
         self.fase = "activa"
         self.comienzo = time.monotonic()
@@ -534,8 +605,14 @@ class Puente(QObject):
             self.sesion.pausada = self.pausada = si
             self.decir("En pausa. No escucha" if si else self._bien(), "aviso" if si else "ok")
 
+    relevado = ""
+
     def _bien(self):
-        return "%s a %s" % (self.otroIdioma.capitalize(), self.miIdioma)
+        return "%s a %s" % (self.otroIdioma.capitalize(), self.miIdioma) + (" · " + self.relevado if self.relevado else "")
+
+    def _ev_proveedor(self, nombre):
+        self.relevado = nombre
+        self.decir("Cambiando a " + nombre, "aviso")
 
     @Slot(bool)
     def hablar(self, si):
@@ -751,7 +828,7 @@ class Puente(QObject):
     # ---- Voz autorizada ----
     def _voz(self, texto):
         import voz
-        return voz.hablar(texto, self.motor, self._clave(self.motor), self.conectar)
+        return self.gestor.ejecutar(lambda motor, clave: voz.hablar(texto, motor, clave, self.conectar))
 
     def _con_voz(self, texto, usar):
         """Sintetiza una vez y reutiliza: escuchar y luego decir no se paga dos veces."""
@@ -763,7 +840,7 @@ class Puente(QObject):
         def listo(r, e):
             self.enviandoVoz = False
             if e:
-                return self.decir("No se pudo preparar la voz", "aviso")
+                return self.decir(str(e) if isinstance(e, Fallo) else "No se pudo preparar la voz", "aviso")
             self.sintetizadas = {texto: r}
             usar(r)
         self._en_hilo(lambda: self.voz(texto), listo)
@@ -878,6 +955,24 @@ def aplicacion():
     return app
 
 
+def comprobar_instalacion(llavero, servicios=False):
+    """Almacén de claves del sistema y, si se pide, respuesta real de ambos servicios a una clave falsa."""
+    faltan = []
+    try:
+        llavero.set_password("DeltaX comprobacion", "prueba", "valor")
+        if llavero.get_password("DeltaX comprobacion", "prueba") != "valor":
+            faltan.append("llavero")
+        llavero.delete_password("DeltaX comprobacion", "prueba")
+    except Exception:
+        faltan.append("llavero")
+    if servicios:
+        for nombre in NOMBRES:
+            estado = validar(nombre, "clave-no-valida")[0]
+            if estado != "clave":
+                faltan.append("%s:%s" % (nombre, estado))
+    return faltan
+
+
 def principal():
     app = aplicacion()
     import keyring
@@ -925,6 +1020,7 @@ def principal():
             faltan = [f for f in ("Montserrat", "Inter") if f not in letras]
             faltan += [] if len(atajos.activos) == 2 else ["atajos"]
             faltan += [] if puente.voces else ["voces"]
+            faltan += comprobar_instalacion(keyring, bool(os.environ.get("COMPROBAR_SERVICIOS")))
             Path(os.environ["COMPROBACION"]).write_text("ok" if not faltan else "faltan: " + ",".join(faltan))
             app.quit()
         QTimer.singleShot(6000, informe)
