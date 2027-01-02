@@ -1,0 +1,20 @@
+DeltaX Translator - ventana flotante para Google Meet, Teams y Zoom
+
+PRIMERA VEZ
+1. Abre DeltaX-Translator. En Preparación elige Google u OpenAI y pega tu clave.
+   Experto necesita la clave de OpenAI.
+2. Sin cables virtuales funciona el modo lectura: ves la traducción y las
+   respuestas, y tú las dices en voz alta.
+3. Para que te oigan traducido, instala VB-CABLE y Hi-Fi Cable de vb-audio.com,
+   reinicia, y en el audio de la reunión elige el micrófono y el altavoz que indica
+   Preparación. Usa audífonos.
+
+EN LA REUNIÓN
+- Botón verde: inicia. Luego sirve para hablar: púlsalo, habla en español y púlsalo
+  otra vez. Verás la traducción y decides si se dice.
+- Iconos: traducción, conversación, Experto, opciones y burbuja.
+- Ctrl+Shift+D muestra u oculta. Ctrl+Shift+Espacio habla.
+- Arrastra la ventana desde cualquier parte libre. Estírala desde la esquina.
+
+Nada se dice en la reunión ni se guarda sin tu permiso. Avisa a los participantes:
+Google u OpenAI procesan la voz, y Experto también partes de tus documentos.
